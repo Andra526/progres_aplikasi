@@ -1,0 +1,111 @@
+{
+  "train_sequence": {
+    "n": 5273,
+    "accuracy": 0.9992414185473165,
+    "precision_macro": 0.9991921563111315,
+    "recall_macro": 0.9992894829440819,
+    "f1_macro": 0.9992407256094633,
+    "precision_weighted": 0.9992414922168354,
+    "recall_weighted": 0.9992414185473165,
+    "f1_weighted": 0.9992413752869418
+  },
+  "val_sequence": {
+    "n": 1215,
+    "accuracy": 0.9720164609053498,
+    "precision_macro": 0.9755849882716445,
+    "recall_macro": 0.9713316607316852,
+    "f1_macro": 0.9730963997718755,
+    "precision_weighted": 0.9728105740447829,
+    "recall_weighted": 0.9720164609053498,
+    "f1_weighted": 0.9720567555865551
+  },
+  "test_sequence": {
+    "n": 1154,
+    "accuracy": 0.9766031195840554,
+    "precision_macro": 0.975792849414648,
+    "recall_macro": 0.9781788680761693,
+    "f1_macro": 0.9769145534059891,
+    "precision_weighted": 0.9767322772528129,
+    "recall_weighted": 0.9766031195840554,
+    "f1_weighted": 0.976603057145912
+  },
+  "per_class_test": [
+    {
+      "kelas": "squat",
+      "precision": 0.9649,
+      "recall": 0.9497,
+      "f1": 0.9572,
+      "support": 318
+    },
+    {
+      "kelas": "push_up",
+      "precision": 0.9955,
+      "recall": 1.0,
+      "f1": 0.9977,
+      "support": 221
+    },
+    {
+      "kelas": "barbell_bicep_curl",
+      "precision": 0.9508,
+      "recall": 0.9789,
+      "f1": 0.9647,
+      "support": 237
+    },
+    {
+      "kelas": "shoulder_press",
+      "precision": 0.992,
+      "recall": 0.9841,
+      "f1": 0.988,
+      "support": 378
+    }
+  ],
+  "test_video": {
+    "n": 84,
+    "accuracy": 1.0,
+    "precision_macro": 1.0,
+    "recall_macro": 1.0,
+    "f1_macro": 1.0,
+    "precision_weighted": 1.0,
+    "recall_weighted": 1.0,
+    "f1_weighted": 1.0
+  },
+  "test_by_domain": {
+    "real": {
+      "n": 110,
+      "accuracy": 0.8363636363636363,
+      "precision_macro": 0.7517361111111112,
+      "recall_macro": 0.8947368421052632,
+      "f1_macro": 0.7795744502266241,
+      "precision_weighted": 0.8738636363636364,
+      "recall_weighted": 0.8363636363636363,
+      "f1_weighted": 0.8466244448853145
+    },
+    "synthetic": {
+      "n": 909,
+      "accuracy": 0.9900990099009901,
+      "precision_macro": 0.9899959983993598,
+      "recall_macro": 0.9897178144610097,
+      "f1_macro": 0.989854376940266,
+      "precision_weighted": 0.9900981294608052,
+      "recall_weighted": 0.9900990099009901,
+      "f1_weighted": 0.9900961391449512
+    },
+    "unknown": {
+      "n": 135,
+      "accuracy": 1.0,
+      "precision_macro": 1.0,
+      "recall_macro": 1.0,
+      "f1_macro": 1.0,
+      "precision_weighted": 1.0,
+      "recall_weighted": 1.0,
+      "f1_weighted": 1.0
+    }
+  },
+  "training": {
+    "n_train_sequences_aug": 10546,
+    "n_val_sequences": 1215,
+    "n_test_sequences": 1154,
+    "best_epoch": 14,
+    "epochs_run": 24
+  }
+}

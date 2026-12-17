@@ -1,0 +1,20 @@
+{
+  "id2label": {
+    "0": "squat",
+    "1": "push_up",
+    "2": "barbell_bicep_curl",
+    "3": "shoulder_press"
+  },
+  "label2id": {
+    "squat": 0,
+    "push_up": 1,
+    "barbell_bicep_curl": 2,
+    "shoulder_press": 3
+  },
+  "class_names": [
+    "squat",
+    "push_up",
+    "barbell_bicep_curl",
+    "shoulder_press"
+  ]
+}

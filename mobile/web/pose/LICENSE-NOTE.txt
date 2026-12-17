@@ -1,0 +1,3 @@
+Berkas MediaPipe Pose (pose.js, *.wasm, *.tflite, *.binarypb) berasal dari paket npm
+@mediapipe/pose 0.5.1675469404, lisensi Apache-2.0 (https://github.com/google/mediapipe).
+Dibundel di sini agar deteksi gerakan di Chrome berjalan tanpa internet.

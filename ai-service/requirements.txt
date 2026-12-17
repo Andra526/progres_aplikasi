@@ -1,0 +1,9 @@
+# Layanan AI deteksi gerakan (YOLO11-Pose + LSTM)
+# Python 3.10 - 3.13 disarankan. Unduhan awal besar (TensorFlow + PyTorch).
+fastapi
+uvicorn[standard]
+python-multipart
+numpy
+opencv-python-headless
+ultralytics>=8.3
+tensorflow>=2.20

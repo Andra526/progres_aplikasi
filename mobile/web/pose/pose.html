@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GymFit Pose</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #0b0b0b; overflow: hidden; font-family: system-ui, sans-serif; }
+    #wrap { position: relative; width: 100%; height: 100%; }
+    /* kamera depan ditampilkan seperti cermin */
+    video, canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+    #msg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+           color: #c8f03c; font-size: 14px; text-align: center; padding: 24px; line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <div id="wrap">
+    <video id="v" playsinline muted></video>
+    <canvas id="c"></canvas>
+    <div id="msg">Menyiapkan kamera…</div>
+  </div>
+
+  <script src="pose.js"></script>
+  <script>
+    // ?ai=ws://host:8000/ws/workout -> kirim frame ke layanan AI (YOLO + LSTM).
+    // Tanpa ?ai, atau server AI tidak terjangkau -> MediaPipe di browser (tanpa server).
+    var AI_URL = new URLSearchParams(location.search).get('ai');
+
+    // Kerangka MediaPipe (33 titik) dan YOLO/COCO (17 titik).
+    var BLAZE_LINES = [[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28]];
+    var BLAZE_DOTS = [11,12,13,14,15,16,23,24,25,26,27,28];
+    var COCO_LINES = [[5,6],[5,7],[7,9],[6,8],[8,10],[5,11],[6,12],[11,12],[11,13],[13,15],[12,14],[14,16]];
+    var COCO_DOTS = [5,6,7,8,9,10,11,12,13,14,15,16];
+
+    var v = document.getElementById('v');
+    var c = document.getElementById('c');
+    var ctx = c.getContext('2d');
+    var msg = document.getElementById('msg');
+    var stopped = false;
+    var stream = null;
+
+    function send(o) {
+      o.src = 'gymfit-pose';
+      try { window.parent.postMessage(JSON.stringify(o), '*'); } catch (e) {}
+    }
+
+    // lm: array objek {x,y,visibility} (MediaPipe) atau array [x,y,conf] (AI)
+    function draw(lm, lines, dots, arrayForm) {
+      ctx.clearRect(0, 0, c.width, c.height);
+      if (!lm) return;
+      function pt(i) {
+        var p = lm[i];
+        if (!p) return null;
+        var o = arrayForm ? { x: p[0], y: p[1], vis: p[2] } : { x: p.x, y: p.y, vis: p.visibility || 0 };
+        return o.vis < 0.4 ? null : o;
+      }
+      ctx.lineWidth = Math.max(3, c.width / 160);
+      ctx.strokeStyle = 'rgba(200,240,60,0.95)';
+      ctx.fillStyle = '#ffffff';
+      for (var i = 0; i < lines.length; i++) {
+        var a = pt(lines[i][0]), b = pt(lines[i][1]);
+        if (!a || !b) continue;
+        ctx.beginPath();
+        ctx.moveTo(a.x * c.width, a.y * c.height);
+        ctx.lineTo(b.x * c.width, b.y * c.height);
+        ctx.stroke();
+      }
+      for (var j = 0; j < dots.length; j++) {
+        var p = pt(dots[j]);
+        if (!p) continue;
+        ctx.beginPath();
+        ctx.arc(p.x * c.width, p.y * c.height, Math.max(4, c.width / 130), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function explain(e) {
+      var n = (e && e.name) || '';
+      if (n === 'NotAllowedError' || n === 'SecurityError')
+        return 'Izin kamera ditolak. Klik ikon kamera/gembok di address bar, pilih Izinkan, lalu coba lagi.';
+      if (n === 'NotFoundError' || n === 'OverconstrainedError')
+        return 'Kamera tidak ditemukan di perangkat ini.';
+      if (n === 'NotReadableError')
+        return 'Kamera sedang dipakai aplikasi lain. Tutup aplikasi itu lalu coba lagi.';
+      return 'Gagal menyalakan kamera/model: ' + ((e && e.message) || e);
+    }
+
+    // ------------------------------------------------------------ mode MediaPipe (di browser)
+    async function startLocal() {
+      msg.style.display = 'flex';
+      msg.textContent = 'Memuat model deteksi…';
+      var pose = new Pose({ locateFile: function (f) { return new URL(f, location.href).href; } });
+      pose.setOptions({ modelComplexity: 0, smoothLandmarks: true, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
+      pose.onResults(function (r) {
+        var lm = r.poseLandmarks || null;
+        draw(lm, BLAZE_LINES, BLAZE_DOTS, false);
+        if (!lm) { send({ t: 'lm', p: null }); return; }
+        var out = new Array(lm.length);
+        for (var i = 0; i < lm.length; i++) {
+          out[i] = [
+            Math.round(lm[i].x * 1000) / 1000,
+            Math.round(lm[i].y * 1000) / 1000,
+            Math.round((lm[i].visibility || 0) * 100) / 100
+          ];
+        }
+        send({ t: 'lm', p: out });
+      });
+      await pose.initialize();
+      msg.style.display = 'none';
+      send({ t: 'ready', w: v.videoWidth, h: v.videoHeight, mode: 'device' });
+
+      var busy = false;
+      (function tick() {
+        if (stopped) return;
+        if (!busy && v.readyState >= 2) {
+          busy = true;
+          pose.send({ image: v }).catch(function () {}).then(function () { busy = false; });
+        }
+        requestAnimationFrame(tick);
+      })();
+    }
+
+    // ------------------------------------------------------------ mode AI (server YOLO + LSTM)
+    function openSocket(url, timeoutMs) {
+      return new Promise(function (resolve) {
+        var done = false, ws;
+        var timer = setTimeout(function () { if (!done) { done = true; try { ws.close(); } catch (e) {} resolve(null); } }, timeoutMs);
+        try { ws = new WebSocket(url); } catch (e) { clearTimeout(timer); resolve(null); return; }
+        ws.onopen = function () { if (!done) { done = true; clearTimeout(timer); resolve(ws); } };
+        ws.onerror = function () { if (!done) { done = true; clearTimeout(timer); resolve(null); } };
+      });
+    }
+
+    function startAi(ws) {
+      msg.style.display = 'none';
+      var off = document.createElement('canvas');
+      var W = 320;
+      off.width = W;
+      off.height = Math.round(W * (v.videoHeight || 480) / (v.videoWidth || 640));
+      var octx = off.getContext('2d');
+      var busy = false, sentAt = 0, fellBack = false;
+
+      ws.onmessage = function (ev) {
+        busy = false;
+        var m;
+        try { m = JSON.parse(ev.data); } catch (e) { return; }
+        var kp = (m.keypoints && m.keypoints.length === 17) ? m.keypoints : null;
+        draw(kp, COCO_LINES, COCO_DOTS, true);
+        send({
+          t: 'ai', status: m.status || 'collecting', label: m.label || null,
+          confidence: m.confidence || 0, kp: kp
+        });
+      };
+      function lost() {
+        if (fellBack || stopped) return;
+        fellBack = true;
+        send({ t: 'mode', mode: 'device', note: 'Koneksi ke server AI terputus, beralih ke deteksi di browser.' });
+        startLocal().catch(function (e) { send({ t: 'error', message: explain(e) }); });
+      }
+      ws.onclose = lost;
+      ws.onerror = lost;
+
+      send({ t: 'ready', w: v.videoWidth, h: v.videoHeight, mode: 'ai' });
+
+      (function tick() {
+        if (stopped || fellBack) return;
+        var now = performance.now();
+        if (busy && now - sentAt > 2000) busy = false; // server tidak membalas -> coba lagi
+        if (!busy && now - sentAt >= 120 && v.readyState >= 2 && ws.readyState === 1) {
+          busy = true;
+          sentAt = now;
+          octx.drawImage(v, 0, 0, off.width, off.height);
+          off.toBlob(function (blob) {
+            if (blob && ws.readyState === 1) ws.send(blob); else busy = false;
+          }, 'image/jpeg', 0.7);
+        }
+        requestAnimationFrame(tick);
+      })();
+
+      window.addEventListener('message', function (e) {
+        if (e.data === 'reset' && ws.readyState === 1) ws.send('reset');
+      });
+    }
+
+    async function boot() {
+      try {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia)
+          throw { name: 'NotFoundError', message: 'getUserMedia tidak tersedia' };
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
+          audio: false
+        });
+        v.srcObject = stream;
+        await v.play();
+        c.width = v.videoWidth || 640;
+        c.height = v.videoHeight || 480;
+
+        window.addEventListener('pagehide', function () {
+          stopped = true;
+          stream.getTracks().forEach(function (t) { t.stop(); });
+        });
+
+        if (AI_URL) {
+          msg.textContent = 'Menghubungkan ke server AI…';
+          var ws = await openSocket(AI_URL, 3000);
+          if (ws) { startAi(ws); return; }
+          send({ t: 'mode', mode: 'device', note: 'Server AI tidak terhubung, memakai deteksi di browser.' });
+        }
+        await startLocal();
+      } catch (e) {
+        msg.style.display = 'flex';
+        msg.textContent = explain(e);
+        send({ t: 'error', message: explain(e) });
+      }
+    }
+    boot();
+  </script>
+</body>
+</html>
