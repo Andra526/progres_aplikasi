@@ -60,14 +60,21 @@ function supabaseConfig() {
   return { url, key, bucket };
 }
 
+/**
+ * Header autentikasi ke Supabase. Kunci lama (service_role) berupa JWT -> kirim juga sebagai
+ * Bearer. Kunci baru (sb_secret_...) BUKAN JWT -> cukup header `apikey` (Bearer akan ditolak).
+ */
+function supabaseAuthHeaders(key: string): Record<string, string> {
+  return key.startsWith('eyJ') ? { Authorization: `Bearer ${key}`, apikey: key } : { apikey: key };
+}
+
 async function uploadToSupabase(file: Express.Multer.File): Promise<string> {
   const { url, key, bucket } = supabaseConfig();
   const name = newFileName(file);
   const res = await fetch(`${url}/storage/v1/object/${bucket}/${name}`, {
     method: 'POST',
     headers: {
-      Authorization: `Bearer ${key}`,
-      apikey: key,
+      ...supabaseAuthHeaders(key),
       'Content-Type': file.mimetype,
       'x-upsert': 'false',
     },
@@ -119,7 +126,7 @@ export async function removeUploaded(url: string | null | undefined): Promise<vo
       if (!url.startsWith(prefix)) return;
       await fetch(`${base}/storage/v1/object/${bucket}/${url.slice(prefix.length)}`, {
         method: 'DELETE',
-        headers: { Authorization: `Bearer ${key}`, apikey: key },
+        headers: supabaseAuthHeaders(key),
       });
     } catch {
       /* abaikan: file yatim tidak boleh menggagalkan permintaan */
