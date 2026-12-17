@@ -33,7 +33,9 @@ class WebPoseSource extends PoseSource {
   Future<void> start() async {
     ui_web.platformViewRegistry.registerViewFactory(_viewType, (int viewId) {
       final iframe = web.HTMLIFrameElement()
-        ..src = aiUrl == null ? 'pose/pose.html' : 'pose/pose.html?ai=${Uri.encodeComponent(aiUrl!)}'
+        ..src = aiUrl == null
+            ? 'pose/pose.html'
+            : 'pose/pose.html?ai=${Uri.encodeComponent(aiUrl!)}'
         ..allow = 'camera';
       iframe.style
         ..border = 'none'
@@ -58,29 +60,43 @@ class WebPoseSource extends PoseSource {
         case 'ready':
           _w = (m['w'] as num?)?.toDouble() ?? _w;
           _h = (m['h'] as num?)?.toDouble() ?? _h;
-          setMode((m['mode'] as String?) == 'ai' ? 'ai' : 'device', note: modeNote);
+          setMode(
+            (m['mode'] as String?) == 'ai' ? 'ai' : 'device',
+            note: modeNote,
+          );
           setReady();
         case 'mode':
-          setMode((m['mode'] as String?) == 'ai' ? 'ai' : 'device', note: m['note'] as String?);
+          setMode(
+            (m['mode'] as String?) == 'ai' ? 'ai' : 'device',
+            note: m['note'] as String?,
+          );
         case 'ai':
           final raw = m['kp'];
-          emitAi(AiResult(
-            (m['status'] as String?) ?? 'collecting',
-            m['label'] as String?,
-            (m['confidence'] as num?)?.toDouble() ?? 0,
-          ));
+          emitAi(
+            AiResult(
+              (m['status'] as String?) ?? 'collecting',
+              m['label'] as String?,
+              (m['confidence'] as num?)?.toDouble() ?? 0,
+            ),
+          );
           if (raw is! List || raw.length != 17) {
             emit(null);
             return;
           }
-          emit(PoseFrame.fromCoco(
-            [
-              for (final k in raw)
-                [((k as List)[0] as num).toDouble(), (k[1] as num).toDouble(), (k[2] as num).toDouble()],
-            ],
-            _w,
-            _h,
-          ));
+          emit(
+            PoseFrame.fromCoco(
+              [
+                for (final k in raw)
+                  [
+                    ((k as List)[0] as num).toDouble(),
+                    (k[1] as num).toDouble(),
+                    (k[2] as num).toDouble(),
+                  ],
+              ],
+              _w,
+              _h,
+            ),
+          );
         case 'error':
           fail((m['message'] as String?) ?? 'Kamera gagal dinyalakan.');
         case 'lm':
@@ -105,7 +121,8 @@ class WebPoseSource extends PoseSource {
   }
 
   @override
-  Widget buildPreview(BuildContext context) => const HtmlElementView(viewType: _viewType);
+  Widget buildPreview(BuildContext context) =>
+      HtmlElementView(viewType: _viewType);
 
   @override
   Future<void> dispose() async {
