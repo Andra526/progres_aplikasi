@@ -5,16 +5,11 @@ import '../authentication/session_controller.dart';
 import '../memberships/membership_repository.dart';
 import '../memberships/membership.dart';
 import '../training_sessions/workout_history_sheet.dart';
+import 'account_screens.dart';
 import 'edit_profile_dialog.dart';
 
 class MemberProfileScreen extends StatelessWidget {
   const MemberProfileScreen({super.key});
-
-  void _soon(BuildContext context, String feature) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('$feature akan hadir di pembaruan berikutnya.')),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -124,15 +119,21 @@ class MemberProfileScreen extends StatelessWidget {
                     _menuItem(
                       icon: Icons.settings_outlined,
                       title: 'Pengaturan Aplikasi',
-                      subtitle: 'Notifikasi, bahasa, dan tema',
-                      onTap: () => _soon(context, 'Pengaturan aplikasi'),
+                      subtitle: 'Ganti password dan info aplikasi',
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(builder: (_) => const AppSettingsScreen()),
+                      ),
                     ),
                     const Divider(height: 1, indent: 56),
                     _menuItem(
                       icon: Icons.help_outline,
                       title: 'Bantuan & Dukungan',
                       subtitle: 'Hubungi layanan pelanggan GymFit',
-                      onTap: () => _soon(context, 'Bantuan & dukungan'),
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(builder: (_) => const HelpScreen()),
+                      ),
                     ),
                   ],
                 ),

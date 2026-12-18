@@ -3,6 +3,8 @@ import {
   IsIn,
   IsOptional,
   IsString,
+  Matches,
+  MaxLength,
   MinLength,
 } from 'class-validator';
 
@@ -54,4 +56,24 @@ export class GoogleLoginDto {
   @IsOptional()
   @IsString()
   accessToken?: string;
+}
+
+export class ForgotPasswordDto {
+  @IsEmail()
+  email: string;
+}
+
+export class VerifyOtpDto extends ForgotPasswordDto {
+  @Matches(/^\d{6}$/, { message: 'OTP harus 6 digit' })
+  otp: string;
+}
+
+export class ResetPasswordDto {
+  @IsString()
+  resetToken: string;
+
+  @IsString()
+  @MinLength(6)
+  @MaxLength(72)
+  password: string;
 }

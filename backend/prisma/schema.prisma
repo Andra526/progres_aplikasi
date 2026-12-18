@@ -31,6 +31,7 @@ model User {
   birthDate    DateTime?
   createdAt    DateTime @default(now())
 
+  passwordReset  PasswordReset?
   managedGym     Gym?             @relation("GymAdmin", fields: [managedGymId], references: [id])
   trainerProfile TrainerProfile?
   memberships    GymMembership[]
@@ -42,6 +43,19 @@ model User {
   sessionPackages SessionPackage[] @relation("ClientPackages")
 
   @@index([managedGymId])
+}
+
+// Reset password via OTP: hanya hash yang disimpan, satu baris per user
+model PasswordReset {
+  userId      String    @id
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  otpHash     String?
+  tokenHash   String?
+  expiresAt   DateTime
+  attempts    Int       @default(0)
+  sentCount   Int       @default(1)
+  windowStart DateTime  @default(now())
+  sentAt      DateTime  @default(now())
 }
 
 model Gym {

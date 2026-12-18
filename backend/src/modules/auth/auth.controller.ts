@@ -2,11 +2,33 @@ import { Body, Controller, Get, Post } from '@nestjs/common';
 import { AuthUser, CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
 import { AuthService } from './auth.service';
-import { GoogleLoginDto, LoginDto, RegisterDto } from './dto/auth.dto';
+import { PasswordResetService } from './password-reset.service';
+import { ForgotPasswordDto, GoogleLoginDto, LoginDto, RegisterDto, ResetPasswordDto, VerifyOtpDto } from './dto/auth.dto';
 
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly auth: AuthService) {}
+  constructor(
+    private readonly auth: AuthService,
+    private readonly passwords: PasswordResetService,
+  ) {}
+
+  @Public()
+  @Post('forgot-password')
+  forgot(@Body() dto: ForgotPasswordDto) {
+    return this.passwords.request(dto.email);
+  }
+
+  @Public()
+  @Post('verify-otp')
+  verifyOtp(@Body() dto: VerifyOtpDto) {
+    return this.passwords.verify(dto.email, dto.otp);
+  }
+
+  @Public()
+  @Post('reset-password')
+  reset(@Body() dto: ResetPasswordDto) {
+    return this.passwords.reset(dto.resetToken, dto.password);
+  }
 
   @Public()
   @Post('register')

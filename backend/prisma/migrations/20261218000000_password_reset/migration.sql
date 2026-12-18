@@ -1,0 +1,12 @@
+CREATE TABLE "PasswordReset" (
+  "userId" TEXT NOT NULL,
+  "otpHash" TEXT,
+  "tokenHash" TEXT,
+  "expiresAt" TIMESTAMP(3) NOT NULL,
+  "attempts" INTEGER NOT NULL DEFAULT 0,
+  "sentCount" INTEGER NOT NULL DEFAULT 1,
+  "windowStart" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "sentAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT "PasswordReset_pkey" PRIMARY KEY ("userId"),
+  CONSTRAINT "PasswordReset_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE
+);

@@ -1,3 +1,4 @@
+import 'forgot_password_screen.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/errors/error_message.dart';
@@ -231,6 +232,21 @@ class _LoginScreenState extends State<LoginScreen> {
                 size: 20,
               ),
               onPressed: () => setState(() => _hidePassword = !_hidePassword),
+            ),
+          ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              onPressed: () {
+                final id = _identifier.text.trim();
+                Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => ForgotPasswordScreen(email: id.contains('@') ? id : ''),
+                  ),
+                );
+              },
+              child: const Text('Lupa password?', style: TextStyle(color: Colors.black87)),
             ),
           ),
           if (_error != null) ...[
