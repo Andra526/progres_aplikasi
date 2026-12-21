@@ -18,11 +18,13 @@ class NotificationStore extends ChangeNotifier {
   bool loading = false;
   String? error;
 
-  int get unread => items.where((e) => seenAt == null || e.at.isAfter(seenAt!)).length;
+  int get unread =>
+      items.where((e) => seenAt == null || e.at.isAfter(seenAt!)).length;
 
   String get _key => 'notif_seen_ms_${session.user?.id ?? ''}';
 
   Future<void> refresh() async {
+    await Future<void>.value();
     loading = true;
     notifyListeners();
     try {
