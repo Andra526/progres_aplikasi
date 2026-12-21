@@ -1,8 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../core/errors/error_message.dart';
 import '../../core/theme/app_colors.dart';
 import '../../shared/widgets/fx.dart';
+import '../../shared/widgets/sakuga.dart';
 import '../../shared/widgets/app_error_view.dart';
 import '../../shared/widgets/app_loading.dart';
 import '../../shared/widgets/empty_state.dart';
@@ -102,27 +105,20 @@ class _ExercisesScreenState extends State<ExercisesScreen> {
   @override
   Widget build(BuildContext context) {
     final showBack = widget.onBack != null || Navigator.canPop(context);
-
+    final items = _plan?.items ?? const <WorkoutItem>[];
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        automaticallyImplyLeading: false,
-        leading: showBack
-            ? IconButton(
-                icon: const Icon(Icons.arrow_back),
-                tooltip: 'Kembali',
-                onPressed: _back,
-              )
-            : null,
-        title: const Text(
-          'Program Latihan',
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-        ),
-        backgroundColor: Colors.white,
-        elevation: 0,
-        foregroundColor: Colors.black,
+      body: Column(
+        children: [
+          _ProgramHeader(
+            done: items.where((i) => i.doneToday).length,
+            total: items.length,
+            trainer: items.isEmpty ? '' : items.first.trainerName,
+            onBack: showBack ? _back : null,
+          ),
+          Expanded(child: _body()),
+        ],
       ),
-      body: _body(),
     );
   }
 
@@ -150,67 +146,18 @@ class _ExercisesScreenState extends State<ExercisesScreen> {
     }
 
     final byDay = plan.byDay;
-    final doneCount = plan.items.where((i) => i.doneToday).length;
     final trainer = plan.items.first.trainerName;
 
     return RefreshIndicator(
       onRefresh: () => _load(silent: true),
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
         children: [
-          FadeSlideIn(
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(18),
-              decoration: blackCardDecoration(),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('Selesai hari ini',
-                      style: TextStyle(color: Colors.white60, fontSize: 12)),
-                  const SizedBox(height: 4),
-                  Text(
-                    '$doneCount / ${plan.items.length} gerakan',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 22,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(6),
-                    child: TweenAnimationBuilder<double>(
-                      tween: Tween(
-                        begin: 0,
-                        end: plan.items.isEmpty ? 0 : doneCount / plan.items.length,
-                      ),
-                      duration: const Duration(milliseconds: 600),
-                      curve: Curves.easeOutCubic,
-                      builder: (context, v, _) => LinearProgressIndicator(
-                        value: v,
-                        minHeight: 7,
-                        backgroundColor: Colors.white24,
-                        valueColor: const AlwaysStoppedAnimation<Color>(AppColors.lime),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 20),
           for (final entry in byDay.entries) ...[
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Text(
-                entry.key,
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
-              ),
-            ),
+            SakugaSection(entry.key),
             for (final item in entry.value)
-              FadeSlideIn(child: WorkoutTile(
+              SakugaEntrance(child: WorkoutTile(
                   item: item,
                   onToggleDone: () => _toggle(item),
                   onDetect: item.doneToday ? null : () => _detect(item),
@@ -227,4 +174,197 @@ class _ExercisesScreenState extends State<ExercisesScreen> {
       ),
     );
   }
+}
+
+/// Header gelap dengan cincin progres; saat semua gerakan selesai cincin meledak ala sakuga.
+class _ProgramHeader extends StatefulWidget {
+  final int done;
+  final int total;
+  final String trainer;
+  final VoidCallback? onBack;
+  const _ProgramHeader({
+    required this.done,
+    required this.total,
+    required this.trainer,
+    required this.onBack,
+  });
+
+  @override
+  State<_ProgramHeader> createState() => _ProgramHeaderState();
+}
+
+class _ProgramHeaderState extends State<_ProgramHeader> with SingleTickerProviderStateMixin {
+  late final _burst = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
+
+  bool get _complete => widget.total > 0 && widget.done == widget.total;
+
+  @override
+  void didUpdateWidget(covariant _ProgramHeader old) {
+    super.didUpdateWidget(old);
+    final wasComplete = old.total > 0 && old.done == old.total;
+    if (_complete && !wasComplete) _burst.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _burst.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final progress = widget.total == 0 ? 0.0 : widget.done / widget.total;
+    return ClipRRect(
+      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(32)),
+      child: Container(
+        width: double.infinity,
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            colors: [Color(0xFF0E0E0E), Color(0xFF2A2A2A)],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+        ),
+        child: Stack(
+          children: [
+            Positioned(
+              right: -50,
+              top: -40,
+              child: Container(
+                width: 180,
+                height: 180,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: AppColors.lime.withValues(alpha: 0.16),
+                ),
+              ),
+            ),
+            SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(8, 4, 24, 26),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(
+                      height: 48,
+                      child: widget.onBack == null
+                          ? null
+                          : IconButton(
+                              icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
+                              tooltip: 'Kembali',
+                              onPressed: widget.onBack,
+                            ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(left: 16),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'Program Latihan',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 24,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  widget.total == 0
+                                      ? 'Belum ada gerakan dari PT'
+                                      : _complete
+                                          ? 'Semua gerakan hari ini selesai!'
+                                          : '${widget.done} dari ${widget.total} gerakan selesai hari ini',
+                                  style: const TextStyle(color: Colors.white70, fontSize: 13),
+                                ),
+                                if (widget.trainer.isNotEmpty) ...[
+                                  const SizedBox(height: 8),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                    color: Colors.white.withValues(alpha: 0.12),
+                                    child: Text(
+                                      'Disusun ${widget.trainer}',
+                                      style: const TextStyle(color: Colors.white70, fontSize: 11),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          SizedBox(
+                            width: 84,
+                            height: 84,
+                            child: Stack(
+                              clipBehavior: Clip.none,
+                              alignment: Alignment.center,
+                              children: [
+                                Positioned.fill(
+                                  child: CustomPaint(
+                                    painter: SpeedLinesPainter(_burst, AppColors.lime, radius: 110),
+                                  ),
+                                ),
+                                TweenAnimationBuilder<double>(
+                                  tween: Tween(begin: 0, end: progress),
+                                  duration: const Duration(milliseconds: 700),
+                                  curve: Curves.easeOutCubic,
+                                  builder: (context, v, _) => CustomPaint(
+                                    size: const Size(84, 84),
+                                    painter: _RingPainter(v),
+                                  ),
+                                ),
+                                _complete
+                                    ? const Icon(Icons.check_rounded, color: AppColors.lime, size: 38)
+                                    : Text(
+                                        '${widget.done}/${widget.total}',
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.w800,
+                                          fontSize: 17,
+                                        ),
+                                      ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _RingPainter extends CustomPainter {
+  final double value;
+  _RingPainter(this.value);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset(5, 5) & Size(size.width - 10, size.height - 10);
+    final base = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 8
+      ..strokeCap = StrokeCap.butt;
+    canvas.drawArc(rect, 0, math.pi * 2, false, base..color = Colors.white12);
+    canvas.drawArc(
+      rect,
+      -math.pi / 2,
+      math.pi * 2 * value,
+      false,
+      base..color = AppColors.lime,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _RingPainter old) => old.value != value;
 }

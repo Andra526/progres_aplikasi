@@ -1,4 +1,5 @@
 import '../../core/network/api_client.dart';
+import '../../shared/helpers/json_utils.dart';
 import '../../shared/models/user_model.dart';
 import '../authentication/session_controller.dart';
 
@@ -22,5 +23,29 @@ class ProfileRepository {
           : current.copyWith(name: updated.name, phone: updated.phone),
     );
     return updated;
+  }
+
+  /// Tambah / ganti foto profil.
+  Future<AppUser> uploadPhoto({
+    required List<int> bytes,
+    required String filename,
+    required String contentType,
+  }) async {
+    final data = await _api.postMultipart(
+      '/users/me/photo',
+      fields: const {},
+      files: [
+        UploadFile(field: 'photo', filename: filename, bytes: bytes, contentType: contentType),
+      ],
+    );
+    return _apply(data);
+  }
+
+  Future<AppUser> deletePhoto() async => _apply(await _api.delete('/users/me/photo'));
+
+  AppUser _apply(dynamic data) {
+    final user = AppUser.fromJson(asMap(data));
+    session.setUser(user);
+    return user;
   }
 }

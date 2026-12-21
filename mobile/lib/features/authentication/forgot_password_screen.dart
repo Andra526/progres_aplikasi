@@ -84,10 +84,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
   }
 
   Future<void> _send() async {
-    await ApiClient.instance.post(
-      '/auth/forgot-password',
-      body: {'email': _email.text.trim()},
-    );
+    await ApiClient.instance.post('/auth/forgot-password', body: {'email': _email.text.trim()});
     _otp.clear();
     _step = 1;
     _startCooldown();
@@ -98,15 +95,12 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
 
   Future<void> _next() async {
     if (_step == 0) {
-      if (!_email.text.contains('@'))
-        return _fail('Masukkan email yang valid.');
+      if (!_email.text.contains('@')) return _fail('Masukkan email yang valid.');
       await _send();
     } else if (_step == 1) {
       if (_otp.text.length != 6) return _fail('Kode OTP terdiri dari 6 digit.');
-      final data = await ApiClient.instance.post(
-        '/auth/verify-otp',
-        body: {'email': _email.text.trim(), 'otp': _otp.text.trim()},
-      );
+      final data = await ApiClient.instance.post('/auth/verify-otp',
+          body: {'email': _email.text.trim(), 'otp': _otp.text.trim()});
       _token = asString(asMap(data)['resetToken']);
       _step = 2;
     } else if (_password.text.length < 6) {
@@ -114,10 +108,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
     } else if (_password.text != _confirm.text) {
       _fail('Konfirmasi password tidak sama.');
     } else {
-      await ApiClient.instance.post(
-        '/auth/reset-password',
-        body: {'resetToken': _token, 'password': _password.text},
-      );
+      await ApiClient.instance.post('/auth/reset-password',
+          body: {'resetToken': _token, 'password': _password.text});
       _step = 3;
     }
   }
@@ -130,24 +122,14 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
 
   @override
   Widget build(BuildContext context) {
-    const titles = [
-      'Lupa Password',
-      'Verifikasi OTP',
-      'Password Baru',
-      'Berhasil',
-    ];
+    const titles = ['Lupa Password', 'Verifikasi OTP', 'Password Baru', 'Berhasil'];
     final hints = [
       'Masukkan email akunmu, kami kirim kode OTP 6 digit.',
       'Jika email terdaftar, kode dikirim ke ${_email.text.trim()}. Berlaku 5 menit.',
       'Buat password baru dan ketik ulang untuk konfirmasi.',
       'Semuanya beres. Masuk lagi dengan password barumu.',
     ];
-    const buttons = [
-      'Kirim Kode OTP',
-      'Verifikasi',
-      'Simpan Password',
-      'Kembali ke Login',
-    ];
+    const buttons = ['Kirim Kode OTP', 'Verifikasi', 'Simpan Password', 'Kembali ke Login'];
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -164,10 +146,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
                   builder: (context, child) {
                     final t = _shake.value;
                     final dx = math.sin(t * math.pi * 7) * (1 - t) * 14;
-                    return Transform.translate(
-                      offset: Offset(dx, 0),
-                      child: child,
-                    );
+                    return Transform.translate(offset: Offset(dx, 0), child: child);
                   },
                   child: _card(buttons[_step]),
                 ),
@@ -193,8 +172,16 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
         ),
         child: Stack(
           children: [
-            Positioned(right: -50, top: -40, child: _circle(190, 0.18)),
-            Positioned(left: -40, bottom: -60, child: _circle(150, 0.10)),
+            Positioned(
+              right: -50,
+              top: -40,
+              child: _circle(190, 0.18),
+            ),
+            Positioned(
+              left: -40,
+              bottom: -60,
+              child: _circle(150, 0.10),
+            ),
             SafeArea(
               bottom: false,
               child: Padding(
@@ -203,10 +190,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     IconButton(
-                      icon: const Icon(
-                        Icons.arrow_back_rounded,
-                        color: Colors.white,
-                      ),
+                      icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
                       onPressed: () => Navigator.pop(context),
                     ),
                     Padding(
@@ -226,9 +210,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
                                     decoration: BoxDecoration(
                                       color: i <= _step
                                           ? AppColors.lime
-                                          : Colors.white.withValues(
-                                              alpha: 0.18,
-                                            ),
+                                          : Colors.white.withValues(alpha: 0.18),
                                       borderRadius: BorderRadius.circular(2),
                                     ),
                                   ),
@@ -268,13 +250,13 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
   }
 
   Widget _circle(double size, double alpha) => Container(
-    width: size,
-    height: size,
-    decoration: BoxDecoration(
-      shape: BoxShape.circle,
-      color: AppColors.lime.withValues(alpha: alpha),
-    ),
-  );
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: AppColors.lime.withValues(alpha: alpha),
+        ),
+      );
 
   Widget _card(String buttonLabel) {
     return Container(
@@ -292,10 +274,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
             transitionBuilder: (child, anim) => FadeTransition(
               opacity: anim,
               child: SlideTransition(
-                position: Tween(begin: const Offset(0.12, 0), end: Offset.zero)
-                    .animate(
-                      CurvedAnimation(parent: anim, curve: Curves.easeOutCubic),
-                    ),
+                position: Tween(begin: const Offset(0.12, 0), end: Offset.zero).animate(
+                  CurvedAnimation(parent: anim, curve: Curves.easeOutCubic),
+                ),
                 child: child,
               ),
             ),
@@ -306,15 +287,13 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
           const SizedBox(height: 20),
           _ShineButton(
             label: buttonLabel,
-            icon: _step == 3
-                ? Icons.login_rounded
-                : Icons.arrow_forward_rounded,
+            icon: _step == 3 ? Icons.login_rounded : Icons.arrow_forward_rounded,
             loading: _busy,
             onTap: _busy
                 ? null
                 : _step == 3
-                ? () => Navigator.pop(context)
-                : () => _run(_next),
+                    ? () => Navigator.pop(context)
+                    : () => _run(_next),
           ),
         ],
       ),
@@ -332,17 +311,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
       ),
       child: Row(
         children: [
-          Icon(
-            error
-                ? Icons.error_outline_rounded
-                : Icons.check_circle_outline_rounded,
-            color: color,
-            size: 18,
-          ),
+          Icon(error ? Icons.error_outline_rounded : Icons.check_circle_outline_rounded,
+              color: color, size: 18),
           const SizedBox(width: 8),
-          Expanded(
-            child: Text(text, style: TextStyle(color: color, fontSize: 12.5)),
-          ),
+          Expanded(child: Text(text, style: TextStyle(color: color, fontSize: 12.5))),
         ],
       ),
     );
@@ -351,19 +323,13 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
   Widget _stepBody() {
     switch (_step) {
       case 0:
-        return _field(
-          _email,
-          'Email',
-          Icons.alternate_email_rounded,
-          type: TextInputType.emailAddress,
-        );
+        return _field(_email, 'Email', Icons.alternate_email_rounded,
+            type: TextInputType.emailAddress);
       case 1:
         return Column(
           children: [
-            const Text(
-              'Masukkan kode OTP',
-              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
-            ),
+            const Text('Masukkan kode OTP',
+                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
             const SizedBox(height: 16),
             _OtpBoxes(
               controller: _otp,
@@ -376,14 +342,11 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
               onPressed: _busy || _cooldown > 0
                   ? null
                   : () => _run(() async {
-                      await _send();
-                      _info =
-                          'Kode baru dikirim. Cek email, termasuk folder spam.';
-                    }),
+                        await _send();
+                        _info = 'Kode baru dikirim. Cek email, termasuk folder spam.';
+                      }),
               child: Text(
-                _cooldown > 0
-                    ? 'Kirim ulang kode (${_cooldown}s)'
-                    : 'Kirim ulang kode',
+                _cooldown > 0 ? 'Kirim ulang kode (${_cooldown}s)' : 'Kirim ulang kode',
                 style: TextStyle(
                   color: _cooldown > 0 ? Colors.grey : Colors.black,
                   fontWeight: FontWeight.w700,
@@ -402,9 +365,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
               obscure: _hide,
               suffix: IconButton(
                 icon: Icon(
-                  _hide
-                      ? Icons.visibility_off_outlined
-                      : Icons.visibility_outlined,
+                  _hide ? Icons.visibility_off_outlined : Icons.visibility_outlined,
                   color: Colors.grey,
                   size: 20,
                 ),
@@ -412,12 +373,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
               ),
             ),
             const SizedBox(height: 12),
-            _field(
-              _confirm,
-              'Konfirmasi password',
-              Icons.lock_reset_rounded,
-              obscure: _hide,
-            ),
+            _field(_confirm, 'Konfirmasi password', Icons.lock_reset_rounded, obscure: _hide),
           ],
         );
       default:
@@ -434,9 +390,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
     Widget? suffix,
   }) {
     OutlineInputBorder border(Color color, double width) => OutlineInputBorder(
-      borderRadius: BorderRadius.circular(6),
-      borderSide: BorderSide(color: color, width: width),
-    );
+          borderRadius: BorderRadius.circular(6),
+          borderSide: BorderSide(color: color, width: width),
+        );
     return TextField(
       controller: c,
       obscureText: obscure,
@@ -446,10 +402,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
       decoration: InputDecoration(
         labelText: label,
         labelStyle: const TextStyle(color: Colors.grey, fontSize: 14),
-        floatingLabelStyle: const TextStyle(
-          color: Colors.black,
-          fontWeight: FontWeight.w700,
-        ),
+        floatingLabelStyle: const TextStyle(color: Colors.black, fontWeight: FontWeight.w700),
         prefixIcon: Icon(icon, color: Colors.black54, size: 20),
         suffixIcon: suffix,
         filled: true,
@@ -481,22 +434,11 @@ class _OtpBoxes extends StatefulWidget {
 }
 
 class _OtpBoxesState extends State<_OtpBoxes> with TickerProviderStateMixin {
-  late final _pop = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 420),
-  );
-  late final _flash = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 520),
-  );
-  late final _sweep = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 650),
-  );
-  late final _pulse = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1100),
-  )..repeat(reverse: true);
+  late final _pop = AnimationController(vsync: this, duration: const Duration(milliseconds: 420));
+  late final _flash = AnimationController(vsync: this, duration: const Duration(milliseconds: 520));
+  late final _sweep = AnimationController(vsync: this, duration: const Duration(milliseconds: 650));
+  late final _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100))
+    ..repeat(reverse: true);
   int _len = 0;
   int _last = -1;
 
@@ -562,10 +504,7 @@ class _OtpBoxesState extends State<_OtpBoxes> with TickerProviderStateMixin {
             ),
           ),
           IgnorePointer(
-            child: CustomPaint(
-              size: Size.infinite,
-              painter: _SweepPainter(_sweep),
-            ),
+            child: CustomPaint(size: Size.infinite, painter: _SweepPainter(_sweep)),
           ),
           // Input asli: transparan, hanya menangkap ketukan dan ketikan.
           Positioned.fill(
@@ -627,10 +566,7 @@ class _OtpBoxesState extends State<_OtpBoxes> with TickerProviderStateMixin {
           decoration: BoxDecoration(
             color: bg,
             borderRadius: BorderRadius.circular(6),
-            border: Border.all(
-              color: border,
-              width: active || ch.isNotEmpty ? 2 : 1.4,
-            ),
+            border: Border.all(color: border, width: active || ch.isNotEmpty ? 2 : 1.4),
             boxShadow: [
               if (active)
                 BoxShadow(
@@ -647,21 +583,10 @@ class _OtpBoxesState extends State<_OtpBoxes> with TickerProviderStateMixin {
             ],
           ),
           child: ch.isNotEmpty
-              ? Text(
-                  ch,
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w800,
-                    color: fg,
-                  ),
-                )
+              ? Text(ch, style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: fg))
               : active
-              ? Container(
-                  width: 2,
-                  height: 24,
-                  color: Colors.black.withValues(alpha: 1 - pulse),
-                )
-              : null,
+                  ? Container(width: 2, height: 24, color: Colors.black.withValues(alpha: 1 - pulse))
+                  : null,
         ),
       ),
     );
@@ -788,16 +713,10 @@ class _ShineButton extends StatefulWidget {
   State<_ShineButton> createState() => _ShineButtonState();
 }
 
-class _ShineButtonState extends State<_ShineButton>
-    with TickerProviderStateMixin {
-  late final _shine = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 2600),
-  )..repeat();
-  late final _burst = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 520),
-  );
+class _ShineButtonState extends State<_ShineButton> with TickerProviderStateMixin {
+  late final _shine = AnimationController(vsync: this, duration: const Duration(milliseconds: 2600))
+    ..repeat();
+  late final _burst = AnimationController(vsync: this, duration: const Duration(milliseconds: 520));
 
   @override
   void dispose() {
@@ -826,9 +745,7 @@ class _ShineButtonState extends State<_ShineButton>
             boxShadow: [
               BoxShadow(
                 color: AppColors.lime.withValues(
-                  alpha: enabled
-                      ? 0.3 + 0.2 * math.sin(_shine.value * 2 * math.pi)
-                      : 0,
+                  alpha: enabled ? 0.3 + 0.2 * math.sin(_shine.value * 2 * math.pi) : 0,
                 ),
                 blurRadius: 16,
                 offset: const Offset(0, 6),
@@ -842,33 +759,21 @@ class _ShineButtonState extends State<_ShineButton>
           child: Stack(
             alignment: Alignment.center,
             children: [
+              Positioned.fill(child: CustomPaint(painter: _ShinePainter(_shine))),
               Positioned.fill(
-                child: CustomPaint(painter: _ShinePainter(_shine)),
-              ),
-              Positioned.fill(
-                child: CustomPaint(
-                  painter: _SpeedLinesPainter(_burst, Colors.black),
-                ),
+                child: CustomPaint(painter: _SpeedLinesPainter(_burst, Colors.black)),
               ),
               widget.loading
                   ? const SizedBox(
                       width: 22,
                       height: 22,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.4,
-                        color: Colors.black,
-                      ),
+                      child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.black),
                     )
                   : Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(
-                          widget.label,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w800,
-                            fontSize: 15,
-                          ),
-                        ),
+                        Text(widget.label,
+                            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
                         const SizedBox(width: 8),
                         Icon(widget.icon, size: 18),
                       ],
@@ -889,12 +794,9 @@ class _SuccessBurst extends StatefulWidget {
   State<_SuccessBurst> createState() => _SuccessBurstState();
 }
 
-class _SuccessBurstState extends State<_SuccessBurst>
-    with SingleTickerProviderStateMixin {
-  late final _c = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1100),
-  )..forward();
+class _SuccessBurstState extends State<_SuccessBurst> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100))
+    ..forward();
   late final _scale = CurvedAnimation(parent: _c, curve: Curves.elasticOut);
 
   @override
@@ -911,9 +813,7 @@ class _SuccessBurstState extends State<_SuccessBurst>
         alignment: Alignment.center,
         children: [
           Positioned.fill(
-            child: CustomPaint(
-              painter: _SpeedLinesPainter(_c, AppColors.limeDark, radius: 90),
-            ),
+            child: CustomPaint(painter: _SpeedLinesPainter(_c, AppColors.limeDark, radius: 90)),
           ),
           ScaleTransition(
             scale: _scale,
@@ -924,17 +824,10 @@ class _SuccessBurstState extends State<_SuccessBurst>
                 color: Colors.black,
                 shape: BoxShape.circle,
                 boxShadow: [
-                  BoxShadow(
-                    color: AppColors.lime.withValues(alpha: 0.6),
-                    blurRadius: 24,
-                  ),
+                  BoxShadow(color: AppColors.lime.withValues(alpha: 0.6), blurRadius: 24),
                 ],
               ),
-              child: const Icon(
-                Icons.check_rounded,
-                color: AppColors.lime,
-                size: 52,
-              ),
+              child: const Icon(Icons.check_rounded, color: AppColors.lime, size: 52),
             ),
           ),
         ],

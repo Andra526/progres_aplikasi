@@ -49,10 +49,7 @@ class AppSettingsScreen extends StatelessWidget {
                             ),
                             child: Text(
                               name.isEmpty ? '?' : name[0].toUpperCase(),
-                              style: const TextStyle(
-                                fontSize: 22,
-                                fontWeight: FontWeight.w900,
-                              ),
+                              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
                             ),
                           ),
                           const SizedBox(width: 14),
@@ -71,10 +68,7 @@ class AppSettingsScreen extends StatelessWidget {
                                 const SizedBox(height: 2),
                                 Text(
                                   user?.email ?? '',
-                                  style: const TextStyle(
-                                    color: Colors.white60,
-                                    fontSize: 12.5,
-                                  ),
+                                  style: const TextStyle(color: Colors.white60, fontSize: 12.5),
                                 ),
                               ],
                             ),
@@ -93,8 +87,7 @@ class AppSettingsScreen extends StatelessWidget {
                       onTap: () => Navigator.push(
                         context,
                         MaterialPageRoute<void>(
-                          builder: (_) =>
-                              ForgotPasswordScreen(email: user?.email ?? ''),
+                          builder: (_) => ForgotPasswordScreen(email: user?.email ?? ''),
                         ),
                       ),
                     ),
@@ -108,9 +101,7 @@ class AppSettingsScreen extends StatelessWidget {
                       subtitle: 'GymFit versi 1',
                       onTap: () => Navigator.push(
                         context,
-                        MaterialPageRoute<void>(
-                          builder: (_) => const AboutScreen(),
-                        ),
+                        MaterialPageRoute<void>(builder: (_) => const AboutScreen()),
                       ),
                     ),
                   ),
@@ -128,13 +119,11 @@ class HelpScreen extends StatelessWidget {
   const HelpScreen({super.key});
 
   static const _faq = {
-    'Bagaimana mengubah nama atau nomor HP?':
-        'Buka Profil, lalu pilih Data Pribadi.',
-    'Saya lupa password.': 'Tekan "Lupa password?" di halaman masuk, atau buka Pengaturan Aplikasi > Ganti Password.',
-    'Kenapa riwayat latihan masih kosong?':
-        'Riwayat muncul setelah PT menyelesaikan sesi Anda.',
-    'Kode OTP tidak masuk.':
-        'Cek folder spam, tunggu 60 detik, lalu kirim ulang.',
+    'Bagaimana mengubah nama atau nomor HP?': 'Buka Profil, lalu pilih Data Pribadi.',
+    'Saya lupa password.':
+        'Tekan "Lupa password?" di halaman masuk, atau buka Pengaturan Aplikasi > Ganti Password.',
+    'Kenapa riwayat latihan masih kosong?': 'Riwayat muncul setelah PT menyelesaikan sesi Anda.',
+    'Kode OTP tidak masuk.': 'Cek folder spam, tunggu 60 detik, lalu kirim ulang.',
   };
 
   @override
@@ -159,17 +148,11 @@ class HelpScreen extends StatelessWidget {
                   for (var i = 0; i < entries.length; i++)
                     SakugaEntrance(
                       index: i,
-                      child: _FaqItem(
-                        question: entries[i].key,
-                        answer: entries[i].value,
-                      ),
+                      child: _FaqItem(question: entries[i].key, answer: entries[i].value),
                     ),
                   if (_supportEmail.isNotEmpty) ...[
                     const SakugaSection('Masih butuh bantuan?'),
-                    SakugaEntrance(
-                      index: entries.length,
-                      child: _contactCard(context),
-                    ),
+                    SakugaEntrance(index: entries.length, child: _contactCard(context)),
                   ],
                 ],
               ),
@@ -189,17 +172,10 @@ class HelpScreen extends StatelessWidget {
         children: [
           const Text(
             'Hubungi layanan pelanggan',
-            style: TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.w800,
-              fontSize: 16,
-            ),
+            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16),
           ),
           const SizedBox(height: 4),
-          const Text(
-            _supportEmail,
-            style: TextStyle(color: Colors.white60, fontSize: 12.5),
-          ),
+          const Text(_supportEmail, style: TextStyle(color: Colors.white60, fontSize: 12.5)),
           const SizedBox(height: 14),
           ShineButton(
             label: 'Kirim Email',
@@ -207,12 +183,8 @@ class HelpScreen extends StatelessWidget {
             height: 50,
             onTap: () async {
               final messenger = ScaffoldMessenger.of(context);
-              if (!await launchUrl(
-                Uri(scheme: 'mailto', path: _supportEmail),
-              )) {
-                messenger.showSnackBar(
-                  const SnackBar(content: Text('Tidak ada aplikasi email.')),
-                );
+              if (!await launchUrl(Uri(scheme: 'mailto', path: _supportEmail))) {
+                messenger.showSnackBar(const SnackBar(content: Text('Tidak ada aplikasi email.')));
               }
             },
           ),
@@ -246,10 +218,7 @@ class _FaqItemState extends State<_FaqItem> {
         decoration: BoxDecoration(
           color: _open ? AppColors.limeSoft : Colors.white,
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color: _open ? AppColors.limeDark : AppColors.line,
-            width: 1.4,
-          ),
+          border: Border.all(color: _open ? AppColors.limeDark : AppColors.line, width: 1.4),
           boxShadow: softShadow(0.05),
         ),
         child: IntrinsicHeight(
@@ -262,9 +231,7 @@ class _FaqItemState extends State<_FaqItem> {
                 width: _open ? 6 : 0,
                 decoration: const BoxDecoration(
                   color: AppColors.lime,
-                  borderRadius: BorderRadius.horizontal(
-                    left: Radius.circular(8),
-                  ),
+                  borderRadius: BorderRadius.horizontal(left: Radius.circular(8)),
                 ),
               ),
               Expanded(
@@ -282,18 +249,13 @@ class _FaqItemState extends State<_FaqItem> {
                             Expanded(
                               child: Text(
                                 widget.question,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 14.5,
-                                ),
+                                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5),
                               ),
                             ),
                             AnimatedRotation(
                               turns: _open ? 0.5 : 0,
                               duration: const Duration(milliseconds: 220),
-                              child: const Icon(
-                                Icons.keyboard_arrow_down_rounded,
-                              ),
+                              child: const Icon(Icons.keyboard_arrow_down_rounded),
                             ),
                           ],
                         ),
@@ -301,11 +263,7 @@ class _FaqItemState extends State<_FaqItem> {
                           const SizedBox(height: 8),
                           Text(
                             widget.answer,
-                            style: const TextStyle(
-                              color: Colors.black87,
-                              fontSize: 13.5,
-                              height: 1.4,
-                            ),
+                            style: const TextStyle(color: Colors.black87, fontSize: 13.5, height: 1.4),
                           ),
                         ],
                       ],

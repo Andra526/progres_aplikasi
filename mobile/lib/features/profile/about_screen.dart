@@ -53,10 +53,7 @@ class AboutScreen extends StatelessWidget {
                   const SakugaEntrance(child: _VersionCard()),
                   const SakugaSection('Fitur berbasis AI'),
                   for (var i = 0; i < _features.length; i++)
-                    SakugaEntrance(
-                      index: i + 1,
-                      child: _FeatureCard(feature: _features[i]),
-                    ),
+                    SakugaEntrance(index: i + 1, child: _FeatureCard(feature: _features[i])),
                   const SizedBox(height: 14),
                   const Center(
                     child: Text(
@@ -82,12 +79,9 @@ class _VersionCard extends StatefulWidget {
   State<_VersionCard> createState() => _VersionCardState();
 }
 
-class _VersionCardState extends State<_VersionCard>
-    with SingleTickerProviderStateMixin {
-  late final _c = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1000),
-  )..forward();
+class _VersionCardState extends State<_VersionCard> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1000))
+    ..forward();
 
   @override
   void dispose() {
@@ -106,9 +100,7 @@ class _VersionCardState extends State<_VersionCard>
           alignment: Alignment.centerLeft,
           children: [
             Positioned.fill(
-              child: CustomPaint(
-                painter: SpeedLinesPainter(_c, AppColors.lime, radius: 160),
-              ),
+              child: CustomPaint(painter: SpeedLinesPainter(_c, AppColors.lime, radius: 160)),
             ),
             Row(
               children: [
@@ -124,10 +116,7 @@ class _VersionCardState extends State<_VersionCard>
                     ),
                     child: const Text(
                       'V1',
-                      style: TextStyle(
-                        fontSize: 34,
-                        fontWeight: FontWeight.w900,
-                      ),
+                      style: TextStyle(fontSize: 34, fontWeight: FontWeight.w900),
                     ),
                   ),
                 ),
@@ -147,11 +136,7 @@ class _VersionCardState extends State<_VersionCard>
                       SizedBox(height: 4),
                       Text(
                         'Booking personal trainer, pantau latihan & nutrisi dalam satu aplikasi.',
-                        style: TextStyle(
-                          color: Colors.white60,
-                          fontSize: 12.5,
-                          height: 1.35,
-                        ),
+                        style: TextStyle(color: Colors.white60, fontSize: 12.5, height: 1.35),
                       ),
                     ],
                   ),
@@ -174,12 +159,8 @@ class _FeatureCard extends StatefulWidget {
   State<_FeatureCard> createState() => _FeatureCardState();
 }
 
-class _FeatureCardState extends State<_FeatureCard>
-    with SingleTickerProviderStateMixin {
-  late final _burst = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 560),
-  );
+class _FeatureCardState extends State<_FeatureCard> with SingleTickerProviderStateMixin {
+  late final _burst = AnimationController(vsync: this, duration: const Duration(milliseconds: 560));
   bool _down = false;
 
   @override
@@ -210,10 +191,7 @@ class _FeatureCardState extends State<_FeatureCard>
         decoration: BoxDecoration(
           color: _down ? AppColors.limeSoft : Colors.white,
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color: _down ? AppColors.limeDark : AppColors.line,
-            width: 1.4,
-          ),
+          border: Border.all(color: _down ? AppColors.limeDark : AppColors.line, width: 1.4),
           boxShadow: softShadow(0.05),
         ),
         child: Row(
@@ -228,11 +206,7 @@ class _FeatureCardState extends State<_FeatureCard>
                 children: [
                   Positioned.fill(
                     child: CustomPaint(
-                      painter: SpeedLinesPainter(
-                        _burst,
-                        AppColors.limeDark,
-                        radius: 70,
-                      ),
+                      painter: SpeedLinesPainter(_burst, AppColors.limeDark, radius: 70),
                     ),
                   ),
                   AnimatedContainer(
@@ -243,11 +217,7 @@ class _FeatureCardState extends State<_FeatureCard>
                       color: _down ? AppColors.lime : Colors.black,
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: Icon(
-                      f.icon,
-                      color: _down ? Colors.black : AppColors.lime,
-                      size: 24,
-                    ),
+                    child: Icon(f.icon, color: _down ? Colors.black : AppColors.lime, size: 24),
                   ),
                 ],
               ),
@@ -257,21 +227,11 @@ class _FeatureCardState extends State<_FeatureCard>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    f.title,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 16,
-                    ),
-                  ),
+                  Text(f.title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
                   const SizedBox(height: 4),
                   Text(
                     f.body,
-                    style: const TextStyle(
-                      color: Colors.black87,
-                      fontSize: 13.5,
-                      height: 1.4,
-                    ),
+                    style: const TextStyle(color: Colors.black87, fontSize: 13.5, height: 1.4),
                   ),
                   if (f.chips.isNotEmpty) ...[
                     const SizedBox(height: 10),
@@ -279,8 +239,7 @@ class _FeatureCardState extends State<_FeatureCard>
                       spacing: 6,
                       runSpacing: 6,
                       children: [
-                        for (var i = 0; i < f.chips.length; i++)
-                          _chip(f.chips[i], i),
+                        for (var i = 0; i < f.chips.length; i++) _chip(f.chips[i], i),
                       ],
                     ),
                   ],
@@ -298,8 +257,7 @@ class _FeatureCardState extends State<_FeatureCard>
       tween: Tween(begin: 0, end: 1),
       duration: Duration(milliseconds: 500 + i * 110),
       curve: Curves.elasticOut,
-      builder: (context, v, child) =>
-          Transform.scale(scale: v.clamp(0.0, 2.0), child: child),
+      builder: (context, v, child) => Transform.scale(scale: v.clamp(0.0, 2.0), child: child),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(
@@ -307,10 +265,7 @@ class _FeatureCardState extends State<_FeatureCard>
           borderRadius: BorderRadius.circular(4),
           border: Border.all(color: AppColors.limeDark, width: 1.2),
         ),
-        child: Text(
-          label,
-          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-        ),
+        child: Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
       ),
     );
   }

@@ -23,6 +23,9 @@ import '../gym_selection/gym_repository.dart';
 import '../gym_selection/gym.dart';
 import '../meal_plans/nutrition_plan_screen.dart';
 import '../memberships/membership_repository.dart';
+import '../notifications/notification_store.dart';
+import '../notifications/notifications_screen.dart';
+import '../../shared/widgets/user_avatar.dart';
 import '../memberships/membership.dart';
 import '../memberships/payment_dialog.dart';
 import '../personal_trainers/trainer_list_screen.dart';
@@ -70,6 +73,7 @@ class _MemberHomeScreenState extends State<MemberHomeScreen> {
       _error = null;
     });
     try {
+      unawaited(NotificationStore.instance.refresh());
       final gyms = await _gymRepo.list();
       final active = await _membershipRepo.active();
       // Log aktivitas bersifat pelengkap: bila gagal, Beranda tetap tampil.
@@ -202,49 +206,97 @@ class _MemberHomeScreenState extends State<MemberHomeScreen> {
 
   // ---------------------------------------------------------------- header
 
+  String _greeting() {
+    final h = DateTime.now().hour;
+    if (h < 11) return 'Selamat pagi';
+    if (h < 15) return 'Selamat siang';
+    if (h < 18) return 'Selamat sore';
+    return 'Selamat malam';
+  }
+
   Widget _header() {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              AnimatedBuilder(
-                animation: session,
-                builder: (context, child) {
-                  final name = firstName(session.user?.name ?? '');
-                  return Text(
-                    name.isEmpty ? 'Halo 👋' : 'Halo, $name',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
-                  );
-                },
-              ),
-              const SizedBox(height: 2),
-              const Text(
-                'Semangat latihan hari ini!',
-                style: TextStyle(color: Colors.black54, fontSize: 14),
-              ),
-            ],
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(20),
+      child: Container(
+        padding: const EdgeInsets.all(18),
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            colors: [Color(0xFF0E0E0E), Color(0xFF2A2A2A)],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
           ),
         ),
-        Pressable(
-          onTap: () => _soon('Notifikasi'),
-          child: Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppColors.line),
-              boxShadow: softShadow(),
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Positioned(
+              right: -46,
+              bottom: -60,
+              child: Container(
+                width: 130,
+                height: 130,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: AppColors.lime.withValues(alpha: 0.14),
+                ),
+              ),
             ),
-            child: const Icon(Icons.notifications_none_rounded, color: Colors.black87),
-          ),
+            AnimatedBuilder(
+              animation: session,
+              builder: (context, child) {
+                final user = session.user;
+                final name = firstName(user?.name ?? '');
+                return Row(
+                  children: [
+                    UserAvatar(
+                      photoUrl: user?.photoUrl,
+                      name: user?.name ?? '',
+                      size: 54,
+                      radius: 14,
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _greeting().toUpperCase(),
+                            style: const TextStyle(
+                              color: AppColors.lime,
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 1.2,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            name.isEmpty ? 'Halo' : name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 24,
+                              fontWeight: FontWeight.w800,
+                              height: 1.1,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          const Text(
+                            'Semangat latihan hari ini!',
+                            style: TextStyle(color: Colors.white60, fontSize: 12.5),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    const NotificationBell(),
+                  ],
+                );
+              },
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 

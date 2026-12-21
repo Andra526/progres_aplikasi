@@ -80,16 +80,10 @@ class ShineButton extends StatefulWidget {
   State<ShineButton> createState() => _ShineButtonState();
 }
 
-class _ShineButtonState extends State<ShineButton>
-    with TickerProviderStateMixin {
-  late final _shine = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 2600),
-  )..repeat();
-  late final _burst = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 520),
-  );
+class _ShineButtonState extends State<ShineButton> with TickerProviderStateMixin {
+  late final _shine = AnimationController(vsync: this, duration: const Duration(milliseconds: 2600))
+    ..repeat();
+  late final _burst = AnimationController(vsync: this, duration: const Duration(milliseconds: 520));
 
   @override
   void dispose() {
@@ -118,9 +112,7 @@ class _ShineButtonState extends State<ShineButton>
             boxShadow: [
               BoxShadow(
                 color: AppColors.lime.withValues(
-                  alpha: enabled
-                      ? 0.3 + 0.2 * math.sin(_shine.value * 2 * math.pi)
-                      : 0,
+                  alpha: enabled ? 0.3 + 0.2 * math.sin(_shine.value * 2 * math.pi) : 0,
                 ),
                 blurRadius: 16,
                 offset: const Offset(0, 6),
@@ -134,33 +126,21 @@ class _ShineButtonState extends State<ShineButton>
           child: Stack(
             alignment: Alignment.center,
             children: [
+              Positioned.fill(child: CustomPaint(painter: _ShinePainter(_shine))),
               Positioned.fill(
-                child: CustomPaint(painter: _ShinePainter(_shine)),
-              ),
-              Positioned.fill(
-                child: CustomPaint(
-                  painter: SpeedLinesPainter(_burst, Colors.black),
-                ),
+                child: CustomPaint(painter: SpeedLinesPainter(_burst, Colors.black)),
               ),
               widget.loading
                   ? const SizedBox(
                       width: 22,
                       height: 22,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.4,
-                        color: Colors.black,
-                      ),
+                      child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.black),
                     )
                   : Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(
-                          widget.label,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w800,
-                            fontSize: 15,
-                          ),
-                        ),
+                        Text(widget.label,
+                            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
                         const SizedBox(width: 8),
                         Icon(widget.icon, size: 18),
                       ],
@@ -174,25 +154,17 @@ class _ShineButtonState extends State<ShineButton>
 }
 
 /// Dekorasi input bersudut kotak dengan border lime saat fokus.
-InputDecoration squareDecoration(
-  String label,
-  IconData icon, {
-  Widget? suffix,
-  String? helper,
-}) {
+InputDecoration squareDecoration(String label, IconData icon, {Widget? suffix, String? helper}) {
   OutlineInputBorder border(Color color, double width) => OutlineInputBorder(
-    borderRadius: BorderRadius.circular(6),
-    borderSide: BorderSide(color: color, width: width),
-  );
+        borderRadius: BorderRadius.circular(6),
+        borderSide: BorderSide(color: color, width: width),
+      );
   return InputDecoration(
     labelText: label,
     helperText: helper,
     helperMaxLines: 2,
     labelStyle: const TextStyle(color: Colors.grey, fontSize: 14),
-    floatingLabelStyle: const TextStyle(
-      color: Colors.black,
-      fontWeight: FontWeight.w700,
-    ),
+    floatingLabelStyle: const TextStyle(color: Colors.black, fontWeight: FontWeight.w700),
     prefixIcon: Icon(icon, color: Colors.black54, size: 20),
     suffixIcon: suffix,
     filled: true,
@@ -233,23 +205,15 @@ class SakugaHeader extends StatefulWidget {
   final String title;
   final String subtitle;
   final IconData icon;
-  const SakugaHeader({
-    super.key,
-    required this.title,
-    required this.subtitle,
-    required this.icon,
-  });
+  const SakugaHeader({super.key, required this.title, required this.subtitle, required this.icon});
 
   @override
   State<SakugaHeader> createState() => _SakugaHeaderState();
 }
 
-class _SakugaHeaderState extends State<SakugaHeader>
-    with SingleTickerProviderStateMixin {
-  late final _c = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 900),
-  )..forward();
+class _SakugaHeaderState extends State<SakugaHeader> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 900))
+    ..forward();
 
   @override
   void dispose() {
@@ -258,13 +222,13 @@ class _SakugaHeaderState extends State<SakugaHeader>
   }
 
   Widget _circle(double size, double alpha) => Container(
-    width: size,
-    height: size,
-    decoration: BoxDecoration(
-      shape: BoxShape.circle,
-      color: AppColors.lime.withValues(alpha: alpha),
-    ),
-  );
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: AppColors.lime.withValues(alpha: alpha),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -291,10 +255,7 @@ class _SakugaHeaderState extends State<SakugaHeader>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     IconButton(
-                      icon: const Icon(
-                        Icons.arrow_back_rounded,
-                        color: Colors.white,
-                      ),
+                      icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
                       onPressed: () => Navigator.pop(context),
                     ),
                     Padding(
@@ -310,18 +271,11 @@ class _SakugaHeaderState extends State<SakugaHeader>
                               children: [
                                 Positioned.fill(
                                   child: CustomPaint(
-                                    painter: SpeedLinesPainter(
-                                      _c,
-                                      AppColors.lime,
-                                      radius: 80,
-                                    ),
+                                    painter: SpeedLinesPainter(_c, AppColors.lime, radius: 80),
                                   ),
                                 ),
                                 ScaleTransition(
-                                  scale: CurvedAnimation(
-                                    parent: _c,
-                                    curve: Curves.elasticOut,
-                                  ),
+                                  scale: CurvedAnimation(parent: _c, curve: Curves.elasticOut),
                                   child: Container(
                                     width: 56,
                                     height: 56,
@@ -329,11 +283,7 @@ class _SakugaHeaderState extends State<SakugaHeader>
                                       color: AppColors.lime,
                                       borderRadius: BorderRadius.circular(8),
                                     ),
-                                    child: Icon(
-                                      widget.icon,
-                                      color: Colors.black,
-                                      size: 28,
-                                    ),
+                                    child: Icon(widget.icon, color: Colors.black, size: 28),
                                   ),
                                 ),
                               ],
@@ -392,11 +342,7 @@ class SakugaSection extends StatelessWidget {
           const SizedBox(width: 8),
           Text(
             label.toUpperCase(),
-            style: const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 1.2,
-            ),
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 1.2),
           ),
         ],
       ),
@@ -446,10 +392,7 @@ class _SakugaTileState extends State<SakugaTile> {
         decoration: BoxDecoration(
           color: _down ? AppColors.limeSoft : Colors.white,
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color: _down ? AppColors.limeDark : AppColors.line,
-            width: 1.4,
-          ),
+          border: Border.all(color: _down ? AppColors.limeDark : AppColors.line, width: 1.4),
           boxShadow: softShadow(0.05),
         ),
         child: Row(
@@ -462,33 +405,19 @@ class _SakugaTileState extends State<SakugaTile> {
                 color: _down ? AppColors.lime : Colors.black,
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: Icon(
-                widget.icon,
-                color: _down ? Colors.black : AppColors.lime,
-                size: 22,
-              ),
+              child: Icon(widget.icon, color: _down ? Colors.black : AppColors.lime, size: 22),
             ),
             const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    widget.title,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 15,
-                    ),
-                  ),
+                  Text(widget.title,
+                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
                   if (widget.subtitle != null) ...[
                     const SizedBox(height: 2),
-                    Text(
-                      widget.subtitle!,
-                      style: const TextStyle(
-                        color: Colors.grey,
-                        fontSize: 12.5,
-                      ),
-                    ),
+                    Text(widget.subtitle!,
+                        style: const TextStyle(color: Colors.grey, fontSize: 12.5)),
                   ],
                 ],
               ),
@@ -496,10 +425,7 @@ class _SakugaTileState extends State<SakugaTile> {
             AnimatedSlide(
               duration: const Duration(milliseconds: 110),
               offset: Offset(_down ? 0.4 : 0, 0),
-              child: const Icon(
-                Icons.chevron_right_rounded,
-                color: Colors.black45,
-              ),
+              child: const Icon(Icons.chevron_right_rounded, color: Colors.black45),
             ),
           ],
         ),

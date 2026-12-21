@@ -11,10 +11,7 @@ import 'profile_repository.dart';
 
 /// Dialog ubah nama dan nomor HP. Mengembalikan true jika berhasil disimpan.
 /// [isTrainer]: nomor wajib diisi karena dipakai member untuk chat via WhatsApp.
-Future<bool> showEditProfileDialog(
-  BuildContext context, {
-  bool isTrainer = false,
-}) async {
+Future<bool> showEditProfileDialog(BuildContext context, {bool isTrainer = false}) async {
   final result = await showGeneralDialog<bool>(
     context: context,
     barrierDismissible: true,
@@ -30,10 +27,7 @@ Future<bool> showEditProfileDialog(
       );
       return FadeTransition(
         opacity: anim,
-        child: ScaleTransition(
-          scale: Tween(begin: 0.86, end: 1.0).animate(curved),
-          child: child,
-        ),
+        child: ScaleTransition(scale: Tween(begin: 0.86, end: 1.0).animate(curved), child: child),
       );
     },
   );
@@ -48,18 +42,12 @@ class _EditProfileCard extends StatefulWidget {
   State<_EditProfileCard> createState() => _EditProfileCardState();
 }
 
-class _EditProfileCardState extends State<_EditProfileCard>
-    with TickerProviderStateMixin {
+class _EditProfileCardState extends State<_EditProfileCard> with TickerProviderStateMixin {
   late final _name = TextEditingController(text: session.user?.name ?? '');
   late final _phone = TextEditingController(text: session.user?.phone ?? '');
-  late final _shake = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 480),
-  );
-  late final _intro = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 900),
-  )..forward();
+  late final _shake = AnimationController(vsync: this, duration: const Duration(milliseconds: 480));
+  late final _intro = AnimationController(vsync: this, duration: const Duration(milliseconds: 900))
+    ..forward();
   String? _error;
   bool _saving = false;
 
@@ -84,10 +72,8 @@ class _EditProfileCardState extends State<_EditProfileCard>
     final newName = _name.text.trim();
     if (newName.length < 2) return _fail('Nama minimal 2 karakter.');
     final newPhone = _phone.text.trim();
-    if (widget.isTrainer && newPhone.isEmpty)
-      return _fail('Nomor WhatsApp wajib diisi.');
-    if (newPhone.isNotEmpty &&
-        !RegExp(r'^[0-9+\-\s]{8,16}$').hasMatch(newPhone)) {
+    if (widget.isTrainer && newPhone.isEmpty) return _fail('Nomor WhatsApp wajib diisi.');
+    if (newPhone.isNotEmpty && !RegExp(r'^[0-9+\-\s]{8,16}$').hasMatch(newPhone)) {
       return _fail('No. HP tidak valid (8-16 digit).');
     }
     setState(() {
@@ -95,10 +81,7 @@ class _EditProfileCardState extends State<_EditProfileCard>
       _error = null;
     });
     try {
-      await ProfileRepository().updateMe(
-        name: newName,
-        phone: newPhone.isEmpty ? null : newPhone,
-      );
+      await ProfileRepository().updateMe(name: newName, phone: newPhone.isEmpty ? null : newPhone);
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
       if (mounted) _fail(errorMessage(e));
@@ -110,12 +93,7 @@ class _EditProfileCardState extends State<_EditProfileCard>
     return SafeArea(
       child: Center(
         child: SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(
-            20,
-            20,
-            20,
-            20 + MediaQuery.viewInsetsOf(context).bottom,
-          ),
+          padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
           child: Material(
             color: Colors.transparent,
             child: ConstrainedBox(
@@ -125,10 +103,7 @@ class _EditProfileCardState extends State<_EditProfileCard>
                 builder: (context, child) {
                   final t = _shake.value;
                   final dx = math.sin(t * math.pi * 7) * (1 - t) * 12;
-                  return Transform.translate(
-                    offset: Offset(dx, 0),
-                    child: child,
-                  );
+                  return Transform.translate(offset: Offset(dx, 0), child: child);
                 },
                 child: Container(
                   clipBehavior: Clip.antiAlias,
@@ -188,18 +163,11 @@ class _EditProfileCardState extends State<_EditProfileCard>
                   children: [
                     Positioned.fill(
                       child: CustomPaint(
-                        painter: SpeedLinesPainter(
-                          _intro,
-                          AppColors.lime,
-                          radius: 70,
-                        ),
+                        painter: SpeedLinesPainter(_intro, AppColors.lime, radius: 70),
                       ),
                     ),
                     ScaleTransition(
-                      scale: CurvedAnimation(
-                        parent: _intro,
-                        curve: Curves.elasticOut,
-                      ),
+                      scale: CurvedAnimation(parent: _intro, curve: Curves.elasticOut),
                       child: Container(
                         width: 52,
                         height: 52,
@@ -210,10 +178,7 @@ class _EditProfileCardState extends State<_EditProfileCard>
                         ),
                         child: Text(
                           initial.isEmpty ? '?' : initial[0].toUpperCase(),
-                          style: const TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.w900,
-                          ),
+                          style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900),
                         ),
                       ),
                     ),
@@ -227,11 +192,7 @@ class _EditProfileCardState extends State<_EditProfileCard>
                   children: [
                     Text(
                       'Ubah Data Pribadi',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800,
-                      ),
+                      style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800),
                     ),
                     SizedBox(height: 3),
                     Text(
@@ -259,10 +220,7 @@ class _EditProfileCardState extends State<_EditProfileCard>
               controller: _name,
               cursorColor: Colors.black,
               style: const TextStyle(fontWeight: FontWeight.w600),
-              decoration: squareDecoration(
-                'Nama lengkap',
-                Icons.person_outline_rounded,
-              ),
+              decoration: squareDecoration('Nama lengkap', Icons.person_outline_rounded),
             ),
           ),
           const SizedBox(height: 12),
@@ -292,20 +250,11 @@ class _EditProfileCardState extends State<_EditProfileCard>
               ),
               child: Row(
                 children: [
-                  const Icon(
-                    Icons.error_outline_rounded,
-                    color: Colors.redAccent,
-                    size: 18,
-                  ),
+                  const Icon(Icons.error_outline_rounded, color: Colors.redAccent, size: 18),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: Text(
-                      _error!,
-                      style: const TextStyle(
-                        color: Colors.redAccent,
-                        fontSize: 12.5,
-                      ),
-                    ),
+                    child: Text(_error!,
+                        style: const TextStyle(color: Colors.redAccent, fontSize: 12.5)),
                   ),
                 ],
               ),
@@ -322,15 +271,9 @@ class _EditProfileCardState extends State<_EditProfileCard>
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: const Color(0xFFDDDDD6),
-                        width: 1.6,
-                      ),
+                      border: Border.all(color: const Color(0xFFDDDDD6), width: 1.6),
                     ),
-                    child: const Text(
-                      'Batal',
-                      style: TextStyle(fontWeight: FontWeight.w700),
-                    ),
+                    child: const Text('Batal', style: TextStyle(fontWeight: FontWeight.w700)),
                   ),
                 ),
               ),
