@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/errors/error_message.dart';
+import '../../core/theme/app_colors.dart';
 import '../../core/utils/formatters.dart';
 import '../gym_selection/gym.dart';
 import 'membership_repository.dart';
@@ -138,155 +139,412 @@ class _PaymentDialogState extends State<_PaymentDialog>
     }
   }
 
+  IconData get _planIcon {
+    final n = widget.plan.name.toLowerCase();
+    if (n.contains('hari')) return Icons.calendar_today;
+    if (n.contains('tahun')) return Icons.workspace_premium;
+    return Icons.calendar_month;
+  }
+
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      title: Text(
-        _waiting
-            ? 'Menunggu Pembayaran'
-            : 'Konfirmasi Pembayaran ${widget.plan.name}',
+    return Dialog(
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: _waiting ? _waitingView() : _confirmView(),
+        ),
       ),
-      content: _waiting ? _waitingBody() : _confirmBody(),
-      actions: _waiting ? _waitingActions() : _confirmActions(),
     );
   }
 
-  Widget _confirmBody() {
+  // ---------------------------------------------------------------- konfirmasi
+
+  Widget _confirmView() {
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Paket: Membership ${widget.plan.name}',
-          style: const TextStyle(fontWeight: FontWeight.bold),
+        const Text(
+          'Konfirmasi Pembayaran',
+          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
         ),
-        const SizedBox(height: 4),
-        Text(
-          widget.gymName,
-          style: const TextStyle(color: Colors.grey, fontSize: 12),
+        const SizedBox(height: 14),
+        _summaryCard(),
+        const SizedBox(height: 20),
+        const Text(
+          'Metode pembayaran',
+          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
         ),
-        const SizedBox(height: 8),
-        Text(
-          'Total Tagihan: ${formatRupiah(widget.plan.price)}',
-          style: const TextStyle(
-            fontSize: 16,
-            color: Colors.black87,
-            fontWeight: FontWeight.bold,
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            _methodChip(Icons.qr_code_2, 'QRIS'),
+            _methodChip(Icons.account_balance_outlined, 'Virtual Account'),
+            _methodChip(Icons.account_balance_wallet_outlined, 'E-wallet'),
+          ],
+        ),
+        const SizedBox(height: 10),
+        const Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.lock_outline, size: 14, color: Colors.grey),
+            SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                'Pilih metode di halaman pembayaran aman Midtrans.',
+                style: TextStyle(color: Colors.grey, fontSize: 12),
+              ),
+            ),
+          ],
+        ),
+        if (_error != null) ...[
+          const SizedBox(height: 14),
+          _errorBox(_error!),
+        ],
+        const SizedBox(height: 22),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton(
+                style: _outlineStyle(),
+                onPressed: _starting ? null : () => Navigator.pop(context, false),
+                child: const Text('Batal'),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              flex: 2,
+              child: ElevatedButton(
+                style: _blackStyle(),
+                onPressed: _starting ? null : _pay,
+                child: _starting
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.lock_outline, size: 18),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              'Bayar ${formatRupiah(widget.plan.price)}',
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  /// Kartu hitam ringkasan paket, senada dengan kartu status membership di beranda.
+  Widget _summaryCard() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: blackCardDecoration(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: AppColors.lime,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(_planIcon, color: Colors.black),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Membership ${widget.plan.name}',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Row(
+                      children: [
+                        const Icon(Icons.location_on, size: 13, color: Colors.white54),
+                        const SizedBox(width: 3),
+                        Expanded(
+                          child: Text(
+                            widget.gymName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: Colors.white60, fontSize: 12),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          const Text(
+            'Total tagihan',
+            style: TextStyle(color: Colors.white60, fontSize: 12),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            formatRupiah(widget.plan.price),
+            style: const TextStyle(
+              color: AppColors.lime,
+              fontSize: 30,
+              fontWeight: FontWeight.w800,
+              height: 1.15,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.schedule, size: 14, color: Colors.white70),
+                const SizedBox(width: 6),
+                Text(
+                  'Berlaku ${widget.plan.durationDays} hari',
+                  style: const TextStyle(color: Colors.white70, fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _methodChip(IconData icon, String label) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: AppColors.limeSoft,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 16, color: Colors.black87),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ------------------------------------------------------------------- menunggu
+
+  Widget _waitingView() {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const SizedBox(height: 6),
+        Container(
+          width: 68,
+          height: 68,
+          decoration: const BoxDecoration(
+            color: AppColors.lime,
+            shape: BoxShape.circle,
+          ),
+          alignment: Alignment.center,
+          child: const SizedBox(
+            width: 28,
+            height: 28,
+            child: CircularProgressIndicator(strokeWidth: 3, color: Colors.black),
           ),
         ),
         const SizedBox(height: 16),
         const Text(
-          'Metode Pembayaran:',
+          'Menunggu Pembayaran',
+          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 6),
+        const Text(
+          'Selesaikan pembayaran di halaman yang terbuka. Status diperbarui otomatis.',
+          textAlign: TextAlign.center,
           style: TextStyle(color: Colors.grey, fontSize: 13),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 16),
         Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            border: Border.all(color: Colors.grey.shade300),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: const Row(
+          width: double.infinity,
+          padding: const EdgeInsets.all(14),
+          decoration: blackCardDecoration(radius: 16),
+          child: Row(
             children: [
-              Icon(Icons.account_balance_wallet, color: Colors.blue),
-              SizedBox(width: 12),
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: AppColors.lime,
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: Icon(_planIcon, size: 18, color: Colors.black),
+              ),
+              const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'QRIS, Virtual Account, atau e-wallet. Pilih di halaman pembayaran berikutnya.',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+                  'Membership ${widget.plan.name}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                formatRupiah(widget.plan.price),
+                style: const TextStyle(
+                  color: AppColors.lime,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
             ],
           ),
         ),
-        if (_error != null) ...[
-          const SizedBox(height: 12),
-          Text(_error!, style: const TextStyle(color: Colors.redAccent, fontSize: 12)),
-        ],
-      ],
-    );
-  }
-
-  Widget _waitingBody() {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Total: ${formatRupiah(widget.plan.price)}',
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-        ),
         const SizedBox(height: 12),
-        const Row(
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF4F4F4),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: const Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.info_outline, size: 16, color: Colors.black54),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Jika sudah membayar, membership aktif otomatis meski dialog ini ditutup.',
+                  style: TextStyle(color: Colors.black54, fontSize: 12),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 4),
+        TextButton.icon(
+          onPressed: _openPayPage,
+          icon: const Icon(Icons.open_in_new, size: 16),
+          label: const Text('Buka halaman bayar'),
+          style: TextButton.styleFrom(foregroundColor: Colors.black87),
+        ),
+        if (_error != null) ...[
+          const SizedBox(height: 4),
+          _errorBox(_error!),
+        ],
+        const SizedBox(height: 14),
+        Row(
           children: [
-            SizedBox(
-              width: 18,
-              height: 18,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            ),
-            SizedBox(width: 12),
             Expanded(
-              child: Text(
-                'Selesaikan pembayaran di halaman yang terbuka. Status diperbarui otomatis.',
-                style: TextStyle(fontSize: 13),
+              child: OutlinedButton(
+                style: _outlineStyle(),
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Tutup'),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              flex: 2,
+              child: ElevatedButton(
+                style: _blackStyle(),
+                onPressed: _checking ? null : () => _check(manual: true),
+                child: _checking
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Text('Saya sudah bayar'),
               ),
             ),
           ],
         ),
-        const SizedBox(height: 8),
-        const Text(
-          'Jika sudah membayar, membership akan aktif otomatis meski dialog ini ditutup.',
-          style: TextStyle(color: Colors.grey, fontSize: 12),
-        ),
-        const SizedBox(height: 4),
-        TextButton(
-          onPressed: _openPayPage,
-          child: const Text('Buka halaman bayar'),
-        ),
-        if (_error != null)
-          Text(_error!, style: const TextStyle(color: Colors.redAccent, fontSize: 12)),
       ],
     );
   }
 
-  List<Widget> _confirmActions() {
-    return [
-      TextButton(
-        onPressed: _starting ? null : () => Navigator.pop(context, false),
-        child: const Text('Batal', style: TextStyle(color: Colors.grey)),
+  // --------------------------------------------------------------------- bantu
+
+  Widget _errorBox(String message) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFEDED),
+        borderRadius: BorderRadius.circular(12),
       ),
-      ElevatedButton(
-        style: ElevatedButton.styleFrom(
-          backgroundColor: Colors.black,
-          foregroundColor: Colors.white,
-        ),
-        onPressed: _starting ? null : _pay,
-        child: _starting
-            ? const SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-              )
-            : const Text('Bayar Sekarang'),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.error_outline, size: 16, color: Colors.redAccent),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              message,
+              style: const TextStyle(color: Colors.redAccent, fontSize: 12),
+            ),
+          ),
+        ],
       ),
-    ];
+    );
   }
 
-  List<Widget> _waitingActions() {
-    return [
-      TextButton(
-        onPressed: () => Navigator.pop(context, false),
-        child: const Text('Tutup', style: TextStyle(color: Colors.grey)),
-      ),
-      ElevatedButton(
-        style: ElevatedButton.styleFrom(
-          backgroundColor: Colors.black,
-          foregroundColor: Colors.white,
-        ),
-        onPressed: _checking ? null : () => _check(manual: true),
-        child: const Text('Saya sudah bayar'),
-      ),
-    ];
-  }
+  ButtonStyle _blackStyle() => ElevatedButton.styleFrom(
+    backgroundColor: Colors.black,
+    foregroundColor: Colors.white,
+    minimumSize: const Size.fromHeight(50),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+    textStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+  );
+
+  ButtonStyle _outlineStyle() => OutlinedButton.styleFrom(
+    foregroundColor: Colors.black87,
+    minimumSize: const Size.fromHeight(50),
+    side: BorderSide(color: Colors.grey.shade300),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+    textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+  );
 }
