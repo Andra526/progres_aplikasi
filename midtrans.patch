@@ -1,0 +1,916 @@
+--- a/backend/prisma/schema.prisma
++++ b/backend/prisma/schema.prisma
+@@ -117,7 +117,7 @@
+   @@index([gymId])
+ }
+ 
+-// status: ACTIVE | EXPIRED
++// status: PENDING (menunggu bayar) | ACTIVE | EXPIRED | FAILED (pembayaran gagal/kedaluwarsa)
+ model GymMembership {
+   id        String   @id @default(cuid())
+   userId    String
+@@ -129,6 +129,11 @@
+   status    String   @default("ACTIVE")
+   createdAt DateTime @default(now())
+ 
++  // Pembayaran Midtrans (null untuk membership lama / didaftarkan kasir)
++  orderId     String?   @unique
++  redirectUrl String?
++  paidAt      DateTime?
++
+   user User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+   gym  Gym     @relation(fields: [gymId], references: [id])
+   plan GymPlan @relation(fields: [planId], references: [id])
+--- /dev/null
++++ b/backend/prisma/migrations/20261222000000_midtrans_payment/migration.sql
+@@ -0,0 +1,7 @@
++-- Pembayaran membership via Midtrans Snap
++ALTER TABLE "GymMembership"
++  ADD COLUMN "orderId" TEXT,
++  ADD COLUMN "redirectUrl" TEXT,
++  ADD COLUMN "paidAt" TIMESTAMP(3);
++
++CREATE UNIQUE INDEX "GymMembership_orderId_key" ON "GymMembership"("orderId");
+--- /dev/null
++++ b/backend/src/modules/gym-memberships/midtrans.service.ts
+@@ -0,0 +1,140 @@
++import { BadGatewayException, Injectable, Logger } from '@nestjs/common';
++import { createHash, timingSafeEqual } from 'crypto';
++
++/** Payload notifikasi / hasil cek status Midtrans (hanya field yang dipakai). */
++export type MidtransPayload = Record<string, any> & {
++  order_id?: string;
++  status_code?: string;
++  gross_amount?: string;
++  signature_key?: string;
++  transaction_status?: string;
++  fraud_status?: string;
++};
++
++export type PaymentOutcome = 'PAID' | 'PENDING' | 'FAILED';
++
++/**
++ * Klien Midtrans Snap tanpa dependensi tambahan (memakai fetch bawaan Node).
++ * Env: MIDTRANS_SERVER_KEY, MIDTRANS_IS_PRODUCTION ("true" untuk live).
++ */
++@Injectable()
++export class MidtransService {
++  private readonly log = new Logger(MidtransService.name);
++
++  private get serverKey() {
++    return (process.env.MIDTRANS_SERVER_KEY ?? '').trim();
++  }
++  private get isProduction() {
++    return (process.env.MIDTRANS_IS_PRODUCTION ?? '').trim() === 'true';
++  }
++  get configured() {
++    return this.serverKey.length > 0;
++  }
++  private get snapUrl() {
++    return this.isProduction
++      ? 'https://app.midtrans.com/snap/v1/transactions'
++      : 'https://app.sandbox.midtrans.com/snap/v1/transactions';
++  }
++  private get apiBase() {
++    return this.isProduction ? 'https://api.midtrans.com' : 'https://api.sandbox.midtrans.com';
++  }
++  private get authHeader() {
++    return 'Basic ' + Buffer.from(`${this.serverKey}:`).toString('base64');
++  }
++
++  /** Buat transaksi Snap. Mengembalikan token dan URL halaman bayar. */
++  async createSnap(input: {
++    orderId: string;
++    amount: number;
++    itemId: string;
++    itemName: string;
++    customer: { name: string; email: string; phone?: string | null };
++    expiryMinutes?: number;
++  }): Promise<{ token: string; redirectUrl: string }> {
++    const body = {
++      transaction_details: { order_id: input.orderId, gross_amount: input.amount },
++      item_details: [
++        { id: input.itemId.slice(0, 50), price: input.amount, quantity: 1, name: input.itemName.slice(0, 50) },
++      ],
++      customer_details: {
++        first_name: input.customer.name.slice(0, 50),
++        email: input.customer.email,
++        ...(input.customer.phone ? { phone: input.customer.phone } : {}),
++      },
++      expiry: { unit: 'minutes', duration: input.expiryMinutes ?? 60 },
++    };
++    let res: Response;
++    try {
++      res = await fetch(this.snapUrl, {
++        method: 'POST',
++        headers: {
++          Accept: 'application/json',
++          'Content-Type': 'application/json',
++          Authorization: this.authHeader,
++        },
++        body: JSON.stringify(body),
++        signal: AbortSignal.timeout(15000),
++      });
++    } catch (e) {
++      this.log.error(`Snap tidak terjangkau: ${(e as Error).message}`);
++      throw new BadGatewayException('Layanan pembayaran tidak dapat dihubungi. Coba lagi sebentar.');
++    }
++    const data: any = await res.json().catch(() => ({}));
++    if (!res.ok || !data.token || !data.redirect_url) {
++      this.log.error(`Snap gagal (${res.status}): ${JSON.stringify(data)}`);
++      throw new BadGatewayException('Gagal membuat transaksi pembayaran. Coba lagi sebentar.');
++    }
++    return { token: data.token, redirectUrl: data.redirect_url };
++  }
++
++  /** Status transaksi dari Midtrans (sumber kebenaran). null bila order belum ada di Midtrans. */
++  async getStatus(orderId: string): Promise<MidtransPayload | null> {
++    let res: Response;
++    try {
++      res = await fetch(`${this.apiBase}/v2/${encodeURIComponent(orderId)}/status`, {
++        headers: { Accept: 'application/json', Authorization: this.authHeader },
++        signal: AbortSignal.timeout(15000),
++      });
++    } catch (e) {
++      this.log.error(`Cek status gagal: ${(e as Error).message}`);
++      throw new BadGatewayException('Gagal mengecek status pembayaran.');
++    }
++    const data: MidtransPayload = await res.json().catch(() => ({}));
++    // Midtrans membalas HTTP 200 dengan status_code "404" bila order belum dibayar/dibuka.
++    if (res.status === 404 || data.status_code === '404') return null;
++    if (!res.ok && !data.transaction_status) {
++      this.log.error(`Cek status ditolak (${res.status}): ${JSON.stringify(data)}`);
++      throw new BadGatewayException('Gagal mengecek status pembayaran.');
++    }
++    return data;
++  }
++
++  /** signature_key = SHA512(order_id + status_code + gross_amount + ServerKey) */
++  verifySignature(p: MidtransPayload): boolean {
++    if (!this.configured || !p.order_id || !p.status_code || !p.gross_amount || !p.signature_key) {
++      return false;
++    }
++    const expected = createHash('sha512')
++      .update(`${p.order_id}${p.status_code}${p.gross_amount}${this.serverKey}`)
++      .digest('hex');
++    const a = Buffer.from(expected);
++    const b = Buffer.from(String(p.signature_key));
++    return a.length === b.length && timingSafeEqual(a, b);
++  }
++
++  static resolve(p: MidtransPayload): PaymentOutcome {
++    switch (p.transaction_status) {
++      case 'settlement':
++        return 'PAID';
++      case 'capture':
++        return p.fraud_status === 'challenge' ? 'PENDING' : p.fraud_status === 'deny' ? 'FAILED' : 'PAID';
++      case 'deny':
++      case 'cancel':
++      case 'expire':
++      case 'failure':
++        return 'FAILED';
++      default:
++        return 'PENDING';
++    }
++  }
++}
+--- /dev/null
++++ b/backend/src/modules/gym-memberships/payments.controller.ts
+@@ -0,0 +1,17 @@
++import { Body, Controller, HttpCode, Post } from '@nestjs/common';
++import { Public } from '../../common/decorators/public.decorator';
++import { GymMembershipsService } from './gym-memberships.service';
++import type { MidtransPayload } from './midtrans.service';
++
++/** Webhook Midtrans. Isi di dashboard: Settings > Payment > Notification URL. */
++@Controller('payments')
++export class PaymentsController {
++  constructor(private readonly memberships: GymMembershipsService) {}
++
++  @Public()
++  @Post('midtrans/notification')
++  @HttpCode(200)
++  midtrans(@Body() body: MidtransPayload) {
++    return this.memberships.handleNotification(body);
++  }
++}
+--- a/backend/src/modules/gym-memberships/gym-memberships.module.ts
++++ b/backend/src/modules/gym-memberships/gym-memberships.module.ts
+@@ -1,10 +1,12 @@
+ import { Module } from '@nestjs/common';
+ import { GymMembershipsController } from './gym-memberships.controller';
+ import { GymMembershipsService } from './gym-memberships.service';
++import { MidtransService } from './midtrans.service';
++import { PaymentsController } from './payments.controller';
+ 
+ @Module({
+-  controllers: [GymMembershipsController],
+-  providers: [GymMembershipsService],
++  controllers: [GymMembershipsController, PaymentsController],
++  providers: [GymMembershipsService, MidtransService],
+   exports: [GymMembershipsService],
+ })
+ export class GymMembershipsModule {}
+--- a/backend/src/modules/gym-memberships/gym-memberships.controller.ts
++++ b/backend/src/modules/gym-memberships/gym-memberships.controller.ts
+@@ -1,4 +1,4 @@
+-import { Body, Controller, Get, Post } from '@nestjs/common';
++import { Body, Controller, Get, Param, Post } from '@nestjs/common';
+ import { AuthUser, CurrentUser } from '../../common/decorators/current-user.decorator';
+ import { Roles } from '../../common/decorators/roles.decorator';
+ import { PurchaseMembershipDto } from './dto/purchase.dto';
+@@ -24,4 +24,10 @@
+     const active = await this.memberships.findActive(user.id);
+     return { active };
+   }
++
++  /** Cek (dan sinkronkan) status pembayaran sebuah membership milik member. */
++  @Get(':id/status')
++  paymentStatus(@CurrentUser() user: AuthUser, @Param('id') id: string) {
++    return this.memberships.paymentStatus(user.id, id);
++  }
+ }
+--- a/backend/src/modules/gym-memberships/gym-memberships.service.ts
++++ b/backend/src/modules/gym-memberships/gym-memberships.service.ts
+@@ -1,25 +1,104 @@
+-import { Injectable, NotFoundException } from '@nestjs/common';
++import {
++  ForbiddenException,
++  Injectable,
++  Logger,
++  NotFoundException,
++  ServiceUnavailableException,
++} from '@nestjs/common';
+ import { PrismaService } from '../../database/prisma/prisma.service';
++import { MidtransPayload, MidtransService } from './midtrans.service';
+ 
+ const DAY_MS = 24 * 60 * 60 * 1000;
++const MIN_MS = 60 * 1000;
++/** Transaksi Snap kedaluwarsa setelah ini (menit); PENDING lebih lama dianggap gagal. */
++const PAY_WINDOW_MIN = 60;
++/** Status membership yang sudah dibayar (dipakai untuk riwayat & pendapatan). */
++export const PAID_STATUSES = ['ACTIVE', 'EXPIRED'];
+ 
+ @Injectable()
+ export class GymMembershipsService {
+-  constructor(private readonly prisma: PrismaService) {}
++  private readonly log = new Logger(GymMembershipsService.name);
++
++  constructor(
++    private readonly prisma: PrismaService,
++    private readonly midtrans: MidtransService,
++  ) {}
+ 
+   /**
+-   * Pembelian paket. Pembayaran masih SIMULASI (langsung berhasil).
+-   * Ganti dengan payment gateway (Midtrans/Xendit) di tahap berikutnya.
++   * Mulai pembelian paket.
++   * - Midtrans aktif: buat membership berstatus PENDING + halaman bayar (redirectUrl);
++   *   baru menjadi ACTIVE setelah pembayaran lunas (webhook / cek status).
++   * - Tanpa MIDTRANS_SERVER_KEY di non-production: simulasi, langsung ACTIVE (untuk dev lokal).
+    */
+   async purchase(userId: string, planId: string) {
+-    const plan = await this.prisma.gymPlan.findUnique({ where: { id: planId } });
++    const plan = await this.prisma.gymPlan.findUnique({
++      where: { id: planId },
++      include: { gym: true },
++    });
+     if (!plan) throw new NotFoundException('Paket tidak ditemukan');
+ 
+-    // Jika masih punya membership aktif di gym yang sama, perpanjang dari tanggal berakhir.
++    if (!this.midtrans.configured) {
++      if (process.env.NODE_ENV === 'production') {
++        throw new ServiceUnavailableException('Pembayaran belum dikonfigurasi. Hubungi admin.');
++      }
++      return this.simulatePurchase(userId, plan);
++    }
++
++    // Pakai ulang tagihan yang masih berlaku agar tidak menumpuk PENDING.
++    const reusable = await this.prisma.gymMembership.findFirst({
++      where: {
++        userId,
++        planId: plan.id,
++        status: 'PENDING',
++        redirectUrl: { not: null },
++        createdAt: { gt: new Date(Date.now() - (PAY_WINDOW_MIN - 10) * MIN_MS) },
++      },
++      include: { gym: true, plan: true },
++      orderBy: { createdAt: 'desc' },
++    });
++    if (reusable) return this.withRemaining(reusable);
++
++    const user = await this.prisma.user.findUnique({ where: { id: userId } });
++    if (!user) throw new NotFoundException('Pengguna tidak ditemukan');
++
++    // endDate sementara; tanggal sebenarnya dihitung saat pembayaran lunas.
++    const pending = await this.prisma.gymMembership.create({
++      data: {
++        userId,
++        gymId: plan.gymId,
++        planId: plan.id,
++        price: plan.price,
++        status: 'PENDING',
++        endDate: new Date(Date.now() + plan.durationDays * DAY_MS),
++      },
++    });
++
++    try {
++      const orderId = `GYMFIT-${pending.id}`;
++      const snap = await this.midtrans.createSnap({
++        orderId,
++        amount: plan.price,
++        itemId: plan.id,
++        itemName: `Membership ${plan.name} - ${plan.gym.name}`,
++        customer: { name: user.name, email: user.email, phone: user.phone },
++        expiryMinutes: PAY_WINDOW_MIN,
++      });
++      const updated = await this.prisma.gymMembership.update({
++        where: { id: pending.id },
++        data: { orderId, redirectUrl: snap.redirectUrl },
++        include: { gym: true, plan: true },
++      });
++      return this.withRemaining(updated);
++    } catch (e) {
++      await this.prisma.gymMembership.delete({ where: { id: pending.id } }).catch(() => undefined);
++      throw e;
++    }
++  }
++
++  private async simulatePurchase(userId: string, plan: { id: string; gymId: string; price: number; durationDays: number }) {
+     const current = await this.findActiveForGym(userId, plan.gymId);
+     const start = current ? current.endDate : new Date();
+     const end = new Date(start.getTime() + plan.durationDays * DAY_MS);
+-
+     const membership = await this.prisma.gymMembership.create({
+       data: {
+         userId,
+@@ -29,16 +108,104 @@
+         startDate: start,
+         endDate: end,
+         status: 'ACTIVE',
++        paidAt: new Date(),
+       },
+       include: { gym: true, plan: true },
+     });
+     return this.withRemaining(membership);
+   }
+ 
++  /** Status pembayaran milik member; menyinkronkan ke Midtrans selagi PENDING. */
++  async paymentStatus(userId: string, id: string) {
++    let m = await this.prisma.gymMembership.findFirst({
++      where: { id, userId },
++      include: { gym: true, plan: true },
++    });
++    if (!m) throw new NotFoundException('Pembayaran tidak ditemukan');
++
++    if (m.status === 'PENDING') {
++      if (m.orderId && this.midtrans.configured) {
++        try {
++          const payload = await this.midtrans.getStatus(m.orderId);
++          if (payload) await this.applyPayment(m.id, payload);
++        } catch (e) {
++          this.log.warn(`Sinkron status ${m.orderId} gagal: ${(e as Error).message}`);
++        }
++      }
++      await this.failStalePending(m.id);
++      m = await this.prisma.gymMembership.findFirst({
++        where: { id, userId },
++        include: { gym: true, plan: true },
++      });
++      if (!m) throw new NotFoundException('Pembayaran tidak ditemukan');
++    }
++    return { status: m.status, membership: this.withRemaining(m) };
++  }
++
++  /** Dipanggil webhook Midtrans. Tanda tangan diverifikasi, lalu status dikonfirmasi ulang ke Midtrans. */
++  async handleNotification(body: MidtransPayload) {
++    if (!this.midtrans.verifySignature(body)) {
++      throw new ForbiddenException('Signature tidak valid');
++    }
++    const m = await this.prisma.gymMembership.findUnique({ where: { orderId: String(body.order_id) } });
++    if (!m) return { ok: true }; // order tidak dikenal (mis. tes notifikasi) -> abaikan
++
++    // Sumber kebenaran: status dari API Midtrans, bukan isi body notifikasi.
++    const payload = await this.midtrans.getStatus(m.orderId as string);
++    if (payload) await this.applyPayment(m.id, payload);
++    return { ok: true };
++  }
++
++  /** Terapkan hasil pembayaran. Aman dipanggil berulang (idempoten). */
++  private async applyPayment(membershipId: string, payload: MidtransPayload) {
++    const outcome = MidtransService.resolve(payload);
++    if (outcome === 'PENDING') return;
++
++    const m = await this.prisma.gymMembership.findUnique({
++      where: { id: membershipId },
++      include: { plan: true },
++    });
++    if (!m || m.status !== 'PENDING') return;
++
++    if (outcome === 'FAILED') {
++      await this.prisma.gymMembership.updateMany({
++        where: { id: m.id, status: 'PENDING' },
++        data: { status: 'FAILED' },
++      });
++      return;
++    }
++
++    // PAID: pastikan nominal sama dengan tagihan.
++    if (Math.round(Number(payload.gross_amount)) !== m.price) {
++      this.log.error(`Nominal ${payload.gross_amount} != tagihan ${m.price} untuk ${m.orderId}`);
++      return;
++    }
++    // Perpanjang dari tanggal berakhir bila masih punya membership aktif di gym yang sama.
++    const current = await this.findActiveForGym(m.userId, m.gymId);
++    const start = current ? current.endDate : new Date();
++    const end = new Date(start.getTime() + m.plan.durationDays * DAY_MS);
++    // updateMany + syarat status PENDING = hanya satu proses (webhook/cek status) yang menang.
++    await this.prisma.gymMembership.updateMany({
++      where: { id: m.id, status: 'PENDING' },
++      data: { status: 'ACTIVE', startDate: start, endDate: end, paidAt: new Date() },
++    });
++  }
++
++  private async failStalePending(membershipId: string) {
++    await this.prisma.gymMembership.updateMany({
++      where: {
++        id: membershipId,
++        status: 'PENDING',
++        createdAt: { lt: new Date(Date.now() - (PAY_WINDOW_MIN + 10) * MIN_MS) },
++      },
++      data: { status: 'FAILED' },
++    });
++  }
++
+   async findMine(userId: string) {
+     await this.expireOld(userId);
+     const list = await this.prisma.gymMembership.findMany({
+-      where: { userId },
++      where: { userId, status: { in: PAID_STATUSES } },
+       include: { gym: true, plan: true },
+       orderBy: { startDate: 'desc' },
+     });
+--- a/backend/src/modules/gym-memberships/entities/gym-membership.entity.ts
++++ b/backend/src/modules/gym-memberships/entities/gym-membership.entity.ts
+@@ -4,7 +4,7 @@
+ 
+ /**
+  * Entitas GymMembership (tabel "GymMembership").
+- * status: ACTIVE | EXPIRED
++ * status: PENDING | ACTIVE | EXPIRED | FAILED
+  * Sumber kebenaran: prisma/schema.prisma. Bila schema berubah, perbarui kelas ini.
+  */
+ export class GymMembershipEntity {
+@@ -17,6 +17,9 @@
+   endDate: Date;
+   status: string;
+   createdAt: Date;
++  orderId?: string | null;
++  redirectUrl?: string | null;
++  paidAt?: Date | null;
+   user?: UserEntity;
+   gym?: GymEntity;
+   plan?: GymPlanEntity;
+--- a/backend/src/modules/admin/admin.service.ts
++++ b/backend/src/modules/admin/admin.service.ts
+@@ -49,8 +49,8 @@
+         this.prisma.booking.count({
+           where: { ...trainerFilter, status: { in: ['ACCEPTED', 'COMPLETED'] }, scheduledAt: { gte: weekStart, lt: weekEnd } },
+         }),
+-        this.prisma.gymMembership.aggregate({ where: { gymId }, _sum: { price: true } }),
+-        this.prisma.gymMembership.aggregate({ where: { gymId, startDate: { gte: monthStart } }, _sum: { price: true } }),
++        this.prisma.gymMembership.aggregate({ where: { gymId, status: { in: ['ACTIVE', 'EXPIRED'] } }, _sum: { price: true } }),
++        this.prisma.gymMembership.aggregate({ where: { gymId, status: { in: ['ACTIVE', 'EXPIRED'] }, startDate: { gte: monthStart } }, _sum: { price: true } }),
+         this.prisma.booking.count({ where: { ...trainerFilter, status: 'PENDING' } }),
+         this.prisma.gymPlan.count({ where: { gymId } }),
+         this.prisma.gym.findUnique({ where: { id: gymId }, include: { images: true } }),
+@@ -209,7 +209,7 @@
+   async listMemberships(gymId: string, status?: string) {
+     await this.expireOld(gymId);
+     const list = await this.prisma.gymMembership.findMany({
+-      where: { gymId, ...(status ? { status } : {}) },
++      where: { gymId, ...(status ? { status } : { status: { in: ['ACTIVE', 'EXPIRED'] } }) },
+       include: { user: userSel, plan: { select: { id: true, name: true } } },
+       orderBy: { startDate: 'desc' },
+     });
+--- a/backend/src/modules/activity/activity.service.ts
++++ b/backend/src/modules/activity/activity.service.ts
+@@ -31,7 +31,7 @@
+     const [memberships, bookings, sessions, logs, workoutsThisWeek, totalWorkouts] =
+       await Promise.all([
+         this.prisma.gymMembership.findMany({
+-          where: { userId: clientId },
++          where: { userId: clientId, status: { in: ['ACTIVE', 'EXPIRED'] } },
+           include: { gym: true, plan: true },
+           orderBy: { createdAt: 'desc' },
+           take: limit,
+--- a/backend/.env.example
++++ b/backend/.env.example
+@@ -56,3 +56,9 @@
+ # Client ID tipe "Web" dari Google Cloud Console (APIs & Services > Credentials).
+ # Boleh lebih dari satu, pisahkan koma. Kosong = tombol Google tidak berfungsi (503).
+ # GOOGLE_CLIENT_ID="1234567890-xxxx.apps.googleusercontent.com"
++
++# Pembayaran Midtrans Snap (Settings > Access Keys di dashboard Midtrans).
++# Kosong di non-production = pembayaran disimulasikan (langsung aktif). Di production wajib diisi.
++# Server key Sandbox berawalan SB-Mid-server-. Jangan commit nilai asli.
++MIDTRANS_SERVER_KEY=
++MIDTRANS_IS_PRODUCTION=false
+--- a/mobile/lib/features/memberships/membership_repository.dart
++++ b/mobile/lib/features/memberships/membership_repository.dart
+@@ -2,6 +2,19 @@
+ import '../../shared/helpers/json_utils.dart';
+ import 'membership.dart';
+ 
++/// Hasil memulai pembayaran: membership PENDING + alamat halaman bayar Midtrans.
++class PaymentStart {
++  final String membershipId;
++  final String status;
++  final String? redirectUrl;
++
++  const PaymentStart({
++    required this.membershipId,
++    required this.status,
++    this.redirectUrl,
++  });
++}
++
+ class MembershipRepository {
+   final ApiClient _api = ApiClient.instance;
+ 
+@@ -18,9 +31,19 @@
+     return asList(data).map((e) => Membership.fromJson(asMap(e))).toList();
+   }
+ 
+-  /// Pembayaran masih simulasi di backend (langsung berhasil).
+-  Future<Membership> purchase(String planId) async {
+-    final data = await _api.post('/memberships', body: {'planId': planId});
+-    return Membership.fromJson(asMap(data));
++  /// Mulai pembayaran paket lewat Midtrans. Membership baru aktif setelah lunas.
++  Future<PaymentStart> startPayment(String planId) async {
++    final data = asMap(await _api.post('/memberships', body: {'planId': planId}));
++    return PaymentStart(
++      membershipId: asString(data['id']),
++      status: asString(data['status']),
++      redirectUrl: asStringOrNull(data['redirectUrl']),
++    );
++  }
++
++  /// Status pembayaran: PENDING | ACTIVE | FAILED (| EXPIRED).
++  Future<String> paymentStatus(String membershipId) async {
++    final data = asMap(await _api.get('/memberships/$membershipId/status'));
++    return asString(data['status']);
+   }
+ }
+--- a/mobile/lib/features/memberships/payment_dialog.dart
++++ b/mobile/lib/features/memberships/payment_dialog.dart
+@@ -1,11 +1,16 @@
++import 'dart:async';
++
+ import 'package:flutter/material.dart';
++import 'package:url_launcher/url_launcher.dart';
+ 
+ import '../../core/errors/error_message.dart';
+ import '../../core/utils/formatters.dart';
+ import '../gym_selection/gym.dart';
+ import 'membership_repository.dart';
+ 
+-/// Dialog konfirmasi pembayaran (simulasi). Mengembalikan true jika berhasil.
++/// Dialog pembayaran membership lewat Midtrans (Snap).
++/// Alur: konfirmasi -> buka halaman bayar Midtrans -> tunggu lunas (cek otomatis).
++/// Mengembalikan true jika membership sudah aktif.
+ Future<bool> showPaymentDialog(
+   BuildContext context, {
+   required GymPlan plan,
+@@ -28,107 +33,260 @@
+   State<_PaymentDialog> createState() => _PaymentDialogState();
+ }
+ 
+-class _PaymentDialogState extends State<_PaymentDialog> {
++class _PaymentDialogState extends State<_PaymentDialog>
++    with WidgetsBindingObserver {
+   final _repo = MembershipRepository();
+-  bool _paying = false;
++  Timer? _timer;
++  bool _starting = false;
++  bool _checking = false;
++  String? _membershipId;
++  String? _payUrl;
+   String? _error;
+ 
++  bool get _waiting => _membershipId != null;
++
++  @override
++  void initState() {
++    super.initState();
++    WidgetsBinding.instance.addObserver(this);
++  }
++
++  @override
++  void dispose() {
++    WidgetsBinding.instance.removeObserver(this);
++    _timer?.cancel();
++    super.dispose();
++  }
++
++  /// Kembali ke app setelah bayar di browser -> langsung cek status.
++  @override
++  void didChangeAppLifecycleState(AppLifecycleState state) {
++    if (state == AppLifecycleState.resumed && _waiting) _check();
++  }
++
+   Future<void> _pay() async {
+     setState(() {
+-      _paying = true;
++      _starting = true;
+       _error = null;
+     });
+     try {
+-      await _repo.purchase(widget.plan.id);
++      final start = await _repo.startPayment(widget.plan.id);
+       if (!mounted) return;
+-      Navigator.pop(context, true);
++      // Mode simulasi (server tanpa kunci Midtrans, hanya dev): langsung aktif.
++      if (start.status == 'ACTIVE') {
++        Navigator.pop(context, true);
++        return;
++      }
++      setState(() {
++        _starting = false;
++        _membershipId = start.membershipId;
++        _payUrl = start.redirectUrl;
++      });
++      await _openPayPage();
++      _timer?.cancel();
++      _timer = Timer.periodic(const Duration(seconds: 3), (_) => _check());
+     } catch (e) {
+       if (!mounted) return;
+       setState(() {
+-        _paying = false;
++        _starting = false;
+         _error = errorMessage(e);
+       });
+     }
+   }
+ 
++  Future<void> _openPayPage() async {
++    final url = _payUrl;
++    if (url == null) return;
++    var opened = false;
++    try {
++      opened = await launchUrl(
++        Uri.parse(url),
++        mode: LaunchMode.externalApplication,
++      );
++    } catch (_) {}
++    if (!opened && mounted) {
++      setState(() => _error = 'Halaman pembayaran belum terbuka. Tekan "Buka halaman bayar".');
++    }
++  }
++
++  Future<void> _check({bool manual = false}) async {
++    final id = _membershipId;
++    if (id == null || _checking) return;
++    _checking = true;
++    if (manual && mounted) setState(() {});
++    try {
++      final status = await _repo.paymentStatus(id);
++      if (!mounted) return;
++      if (status == 'ACTIVE') {
++        _timer?.cancel();
++        Navigator.pop(context, true);
++      } else if (status == 'FAILED') {
++        _timer?.cancel();
++        setState(() {
++          _membershipId = null;
++          _payUrl = null;
++          _error = 'Pembayaran gagal atau kedaluwarsa. Silakan coba lagi.';
++        });
++      } else if (manual) {
++        setState(() => _error = 'Pembayaran belum kami terima. Selesaikan dulu di halaman bayar.');
++      }
++    } catch (_) {
++      // Gangguan jaringan sesaat: coba lagi di putaran berikutnya.
++    } finally {
++      _checking = false;
++      if (mounted && manual) setState(() {});
++    }
++  }
++
+   @override
+   Widget build(BuildContext context) {
+     return AlertDialog(
+       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+-      title: Text('Konfirmasi Pembayaran ${widget.plan.name}'),
+-      content: Column(
+-        mainAxisSize: MainAxisSize.min,
+-        crossAxisAlignment: CrossAxisAlignment.start,
+-        children: [
+-          Text(
+-            'Paket: Membership ${widget.plan.name}',
+-            style: const TextStyle(fontWeight: FontWeight.bold),
+-          ),
+-          const SizedBox(height: 4),
+-          Text(
+-            widget.gymName,
+-            style: const TextStyle(color: Colors.grey, fontSize: 12),
++      title: Text(
++        _waiting
++            ? 'Menunggu Pembayaran'
++            : 'Konfirmasi Pembayaran ${widget.plan.name}',
++      ),
++      content: _waiting ? _waitingBody() : _confirmBody(),
++      actions: _waiting ? _waitingActions() : _confirmActions(),
++    );
++  }
++
++  Widget _confirmBody() {
++    return Column(
++      mainAxisSize: MainAxisSize.min,
++      crossAxisAlignment: CrossAxisAlignment.start,
++      children: [
++        Text(
++          'Paket: Membership ${widget.plan.name}',
++          style: const TextStyle(fontWeight: FontWeight.bold),
++        ),
++        const SizedBox(height: 4),
++        Text(
++          widget.gymName,
++          style: const TextStyle(color: Colors.grey, fontSize: 12),
++        ),
++        const SizedBox(height: 8),
++        Text(
++          'Total Tagihan: ${formatRupiah(widget.plan.price)}',
++          style: const TextStyle(
++            fontSize: 16,
++            color: Colors.black87,
++            fontWeight: FontWeight.bold,
+           ),
+-          const SizedBox(height: 8),
+-          Text(
+-            'Total Tagihan: ${formatRupiah(widget.plan.price)}',
+-            style: const TextStyle(
+-              fontSize: 16,
+-              color: Colors.black87,
+-              fontWeight: FontWeight.bold,
+-            ),
++        ),
++        const SizedBox(height: 16),
++        const Text(
++          'Metode Pembayaran:',
++          style: TextStyle(color: Colors.grey, fontSize: 13),
++        ),
++        const SizedBox(height: 8),
++        Container(
++          padding: const EdgeInsets.all(12),
++          decoration: BoxDecoration(
++            border: Border.all(color: Colors.grey.shade300),
++            borderRadius: BorderRadius.circular(10),
+           ),
+-          const SizedBox(height: 16),
+-          const Text(
+-            'Pilih Metode Pembayaran:',
+-            style: TextStyle(color: Colors.grey, fontSize: 13),
++          child: const Row(
++            children: [
++              Icon(Icons.account_balance_wallet, color: Colors.blue),
++              SizedBox(width: 12),
++              Expanded(
++                child: Text(
++                  'QRIS, Virtual Account, atau e-wallet. Pilih di halaman pembayaran berikutnya.',
++                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
++                ),
++              ),
++            ],
+           ),
+-          const SizedBox(height: 8),
+-          Container(
+-            padding: const EdgeInsets.all(12),
+-            decoration: BoxDecoration(
+-              border: Border.all(color: Colors.grey.shade300),
+-              borderRadius: BorderRadius.circular(10),
++        ),
++        if (_error != null) ...[
++          const SizedBox(height: 12),
++          Text(_error!, style: const TextStyle(color: Colors.redAccent, fontSize: 12)),
++        ],
++      ],
++    );
++  }
++
++  Widget _waitingBody() {
++    return Column(
++      mainAxisSize: MainAxisSize.min,
++      crossAxisAlignment: CrossAxisAlignment.start,
++      children: [
++        Text(
++          'Total: ${formatRupiah(widget.plan.price)}',
++          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
++        ),
++        const SizedBox(height: 12),
++        const Row(
++          children: [
++            SizedBox(
++              width: 18,
++              height: 18,
++              child: CircularProgressIndicator(strokeWidth: 2),
+             ),
+-            child: const Row(
+-              children: [
+-                Icon(Icons.account_balance_wallet, color: Colors.blue),
+-                SizedBox(width: 12),
+-                Expanded(
+-                  child: Text(
+-                    'QRIS / Virtual Account GymFit',
+-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+-                  ),
+-                ),
+-              ],
++            SizedBox(width: 12),
++            Expanded(
++              child: Text(
++                'Selesaikan pembayaran di halaman yang terbuka. Status diperbarui otomatis.',
++                style: TextStyle(fontSize: 13),
++              ),
+             ),
+-          ),
+-          if (_error != null) ...[
+-            const SizedBox(height: 12),
+-            Text(_error!, style: const TextStyle(color: Colors.redAccent, fontSize: 12)),
+           ],
+-        ],
+-      ),
+-      actions: [
+-        TextButton(
+-          onPressed: _paying ? null : () => Navigator.pop(context, false),
+-          child: const Text('Batal', style: TextStyle(color: Colors.grey)),
+         ),
+-        ElevatedButton(
+-          style: ElevatedButton.styleFrom(
+-            backgroundColor: Colors.black,
+-            foregroundColor: Colors.white,
+-          ),
+-          onPressed: _paying ? null : _pay,
+-          child: _paying
+-              ? const SizedBox(
+-                  width: 18,
+-                  height: 18,
+-                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+-                )
+-              : const Text('Bayar Sekarang'),
++        const SizedBox(height: 8),
++        const Text(
++          'Jika sudah membayar, membership akan aktif otomatis meski dialog ini ditutup.',
++          style: TextStyle(color: Colors.grey, fontSize: 12),
++        ),
++        const SizedBox(height: 4),
++        TextButton(
++          onPressed: _openPayPage,
++          child: const Text('Buka halaman bayar'),
+         ),
++        if (_error != null)
++          Text(_error!, style: const TextStyle(color: Colors.redAccent, fontSize: 12)),
+       ],
+     );
+   }
++
++  List<Widget> _confirmActions() {
++    return [
++      TextButton(
++        onPressed: _starting ? null : () => Navigator.pop(context, false),
++        child: const Text('Batal', style: TextStyle(color: Colors.grey)),
++      ),
++      ElevatedButton(
++        style: ElevatedButton.styleFrom(
++          backgroundColor: Colors.black,
++          foregroundColor: Colors.white,
++        ),
++        onPressed: _starting ? null : _pay,
++        child: _starting
++            ? const SizedBox(
++                width: 18,
++                height: 18,
++                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
++              )
++            : const Text('Bayar Sekarang'),
++      ),
++    ];
++  }
++
++  List<Widget> _waitingActions() {
++    return [
++      TextButton(
++        onPressed: () => Navigator.pop(context, false),
++        child: const Text('Tutup', style: TextStyle(color: Colors.grey)),
++      ),
++      ElevatedButton(
++        style: ElevatedButton.styleFrom(
++          backgroundColor: Colors.black,
++          foregroundColor: Colors.white,
++        ),
++        onPressed: _checking ? null : () => _check(manual: true),
++        child: const Text('Saya sudah bayar'),
++      ),
++    ];
++  }
+ }

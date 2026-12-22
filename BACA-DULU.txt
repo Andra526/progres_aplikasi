@@ -1,0 +1,13 @@
+Pembayaran Midtrans Snap (Sandbox) untuk GymFit
+
+CARA PASANG
+1. Ekstrak zip ini ke folder root repo (yang berisi backend/ dan mobile/), pilih "Replace" bila ditanya.
+   Alternatif: di root repo jalankan  git apply midtrans.patch
+   (3 file lama yang ikut berubah sedikit: backend/prisma/schema.prisma,
+    backend/src/modules/admin/admin.service.ts, backend/src/modules/activity/activity.service.ts.
+    Kalau kamu sudah mengubah file itu sendiri, pakai patch atau bandingkan di VS Code.)
+2. Migrasi database (lokal dan online): cd backend lalu  npx prisma migrate deploy
+3. Commit + push -> Vercel deploy backend.
+4. Dashboard Midtrans Sandbox: isi Payment Notification URL dengan
+   https://progres-aplikasi.vercel.app/payments/midtrans/notification
+5. Jalankan app Flutter, coba beli paket.

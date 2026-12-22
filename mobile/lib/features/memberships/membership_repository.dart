@@ -2,6 +2,19 @@ import '../../core/network/api_client.dart';
 import '../../shared/helpers/json_utils.dart';
 import 'membership.dart';
 
+/// Hasil memulai pembayaran: membership PENDING + alamat halaman bayar Midtrans.
+class PaymentStart {
+  final String membershipId;
+  final String status;
+  final String? redirectUrl;
+
+  const PaymentStart({
+    required this.membershipId,
+    required this.status,
+    this.redirectUrl,
+  });
+}
+
 class MembershipRepository {
   final ApiClient _api = ApiClient.instance;
 
@@ -18,9 +31,19 @@ class MembershipRepository {
     return asList(data).map((e) => Membership.fromJson(asMap(e))).toList();
   }
 
-  /// Pembayaran masih simulasi di backend (langsung berhasil).
-  Future<Membership> purchase(String planId) async {
-    final data = await _api.post('/memberships', body: {'planId': planId});
-    return Membership.fromJson(asMap(data));
+  /// Mulai pembayaran paket lewat Midtrans. Membership baru aktif setelah lunas.
+  Future<PaymentStart> startPayment(String planId) async {
+    final data = asMap(await _api.post('/memberships', body: {'planId': planId}));
+    return PaymentStart(
+      membershipId: asString(data['id']),
+      status: asString(data['status']),
+      redirectUrl: asStringOrNull(data['redirectUrl']),
+    );
+  }
+
+  /// Status pembayaran: PENDING | ACTIVE | FAILED (| EXPIRED).
+  Future<String> paymentStatus(String membershipId) async {
+    final data = asMap(await _api.get('/memberships/$membershipId/status'));
+    return asString(data['status']);
   }
 }

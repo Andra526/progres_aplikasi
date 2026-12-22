@@ -4,7 +4,7 @@ import type { UserEntity } from '../../users/entities/user.entity';
 
 /**
  * Entitas GymMembership (tabel "GymMembership").
- * status: ACTIVE | EXPIRED
+ * status: PENDING | ACTIVE | EXPIRED | FAILED
  * Sumber kebenaran: prisma/schema.prisma. Bila schema berubah, perbarui kelas ini.
  */
 export class GymMembershipEntity {
@@ -17,6 +17,9 @@ export class GymMembershipEntity {
   endDate: Date;
   status: string;
   createdAt: Date;
+  orderId?: string | null;
+  redirectUrl?: string | null;
+  paidAt?: Date | null;
   user?: UserEntity;
   gym?: GymEntity;
   plan?: GymPlanEntity;

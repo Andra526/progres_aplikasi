@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post } from '@nestjs/common';
 import { AuthUser, CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { PurchaseMembershipDto } from './dto/purchase.dto';
@@ -23,5 +23,11 @@ export class GymMembershipsController {
   async findActive(@CurrentUser() user: AuthUser) {
     const active = await this.memberships.findActive(user.id);
     return { active };
+  }
+
+  /** Cek (dan sinkronkan) status pembayaran sebuah membership milik member. */
+  @Get(':id/status')
+  paymentStatus(@CurrentUser() user: AuthUser, @Param('id') id: string) {
+    return this.memberships.paymentStatus(user.id, id);
   }
 }

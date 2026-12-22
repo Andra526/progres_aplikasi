@@ -31,7 +31,7 @@ export class ActivityService {
     const [memberships, bookings, sessions, logs, workoutsThisWeek, totalWorkouts] =
       await Promise.all([
         this.prisma.gymMembership.findMany({
-          where: { userId: clientId },
+          where: { userId: clientId, status: { in: ['ACTIVE', 'EXPIRED'] } },
           include: { gym: true, plan: true },
           orderBy: { createdAt: 'desc' },
           take: limit,

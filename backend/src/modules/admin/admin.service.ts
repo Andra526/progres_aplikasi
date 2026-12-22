@@ -49,8 +49,8 @@ export class AdminService {
         this.prisma.booking.count({
           where: { ...trainerFilter, status: { in: ['ACCEPTED', 'COMPLETED'] }, scheduledAt: { gte: weekStart, lt: weekEnd } },
         }),
-        this.prisma.gymMembership.aggregate({ where: { gymId }, _sum: { price: true } }),
-        this.prisma.gymMembership.aggregate({ where: { gymId, startDate: { gte: monthStart } }, _sum: { price: true } }),
+        this.prisma.gymMembership.aggregate({ where: { gymId, status: { in: ['ACTIVE', 'EXPIRED'] } }, _sum: { price: true } }),
+        this.prisma.gymMembership.aggregate({ where: { gymId, status: { in: ['ACTIVE', 'EXPIRED'] }, startDate: { gte: monthStart } }, _sum: { price: true } }),
         this.prisma.booking.count({ where: { ...trainerFilter, status: 'PENDING' } }),
         this.prisma.gymPlan.count({ where: { gymId } }),
         this.prisma.gym.findUnique({ where: { id: gymId }, include: { images: true } }),
@@ -209,7 +209,7 @@ export class AdminService {
   async listMemberships(gymId: string, status?: string) {
     await this.expireOld(gymId);
     const list = await this.prisma.gymMembership.findMany({
-      where: { gymId, ...(status ? { status } : {}) },
+      where: { gymId, ...(status ? { status } : { status: { in: ['ACTIVE', 'EXPIRED'] } }) },
       include: { user: userSel, plan: { select: { id: true, name: true } } },
       orderBy: { startDate: 'desc' },
     });
