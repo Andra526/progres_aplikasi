@@ -1,6 +1,55 @@
 import 'package:flutter/material.dart';
 
 import '../../shared/helpers/json_utils.dart';
+import '../gym_selection/gym.dart';
+
+/// Status tagihan membership di riwayat: PENDING | PAID | FAILED.
+class PaymentInfo {
+  final String membershipId;
+  final String status;
+  final String? redirectUrl;
+  final String planId;
+  final String planName;
+  final int price;
+  final int durationDays;
+  final String gymName;
+
+  const PaymentInfo({
+    required this.membershipId,
+    required this.status,
+    required this.redirectUrl,
+    required this.planId,
+    required this.planName,
+    required this.price,
+    required this.durationDays,
+    required this.gymName,
+  });
+
+  factory PaymentInfo.fromJson(Map<String, dynamic> json) => PaymentInfo(
+    membershipId: asString(json['membershipId']),
+    status: asString(json['status']),
+    redirectUrl: asStringOrNull(json['redirectUrl']),
+    planId: asString(json['planId']),
+    planName: asString(json['planName']),
+    price: asInt(json['price']),
+    durationDays: asInt(json['durationDays']),
+    gymName: asString(json['gymName']),
+  );
+
+  bool get isPending => status == 'PENDING';
+  bool get isPaid => status == 'PAID';
+  bool get isFailed => status == 'FAILED';
+
+  /// Paket untuk dialog pembayaran (tanpa catatan/popular, tidak dipakai di sana).
+  GymPlan toPlan() => GymPlan(
+    id: planId,
+    name: planName,
+    price: price,
+    durationDays: durationDays,
+    note: '',
+    isPopular: false,
+  );
+}
 
 class ActivityItem {
   final String id;
@@ -9,13 +58,21 @@ class ActivityItem {
   final String subtitle;
   final DateTime at;
 
+  /// Terisi untuk item MEMBERSHIP (tagihan/pembelian paket).
+  final PaymentInfo? payment;
+
   const ActivityItem({
     required this.id,
     required this.type,
     required this.title,
     required this.subtitle,
     required this.at,
+    this.payment,
   });
+
+  /// Tagihan yang masih menunggu dan bisa dilanjutkan.
+  bool get isPendingPayment =>
+      payment != null && payment!.isPending && (payment!.redirectUrl ?? '').isNotEmpty;
 
   factory ActivityItem.fromJson(Map<String, dynamic> json) => ActivityItem(
     id: asString(json['id']),
@@ -23,9 +80,16 @@ class ActivityItem {
     title: asString(json['title']),
     subtitle: asString(json['subtitle']),
     at: asDate(json['at']),
+    payment: json['payment'] is Map ? PaymentInfo.fromJson(asMap(json['payment'])) : null,
   );
 
   IconData get icon {
+    final pay = payment;
+    if (pay != null) {
+      if (pay.isPending) return Icons.hourglass_top_rounded;
+      if (pay.isFailed) return Icons.cancel_outlined;
+      return Icons.check_circle_outline;
+    }
     switch (type) {
       case 'MEMBERSHIP':
         return Icons.card_membership;
@@ -41,6 +105,12 @@ class ActivityItem {
   }
 
   Color get color {
+    final pay = payment;
+    if (pay != null) {
+      if (pay.isPending) return Colors.orange.shade800;
+      if (pay.isFailed) return Colors.redAccent;
+      return Colors.green.shade700;
+    }
     switch (type) {
       case 'MEMBERSHIP':
         return Colors.amber.shade800;

@@ -4,6 +4,7 @@ import '../../core/errors/error_message.dart';
 import '../../shared/widgets/app_error_view.dart';
 import '../../shared/widgets/app_loading.dart';
 import '../../shared/widgets/empty_state.dart';
+import '../memberships/payment_dialog.dart';
 import 'activity_repository.dart';
 import 'activity.dart';
 import 'activity_tile.dart';
@@ -85,6 +86,20 @@ class _ProgressScreenState extends State<ProgressScreen> {
     );
   }
 
+  /// Ketuk tagihan "menunggu" di riwayat -> lanjutkan ke halaman pembayaran.
+  Future<void> _resumePayment(ActivityItem item) async {
+    final info = item.payment;
+    if (info == null) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final ok = await showResumePaymentDialog(context, info);
+    if (ok) {
+      messenger.showSnackBar(
+        SnackBar(content: Text('Pembayaran berhasil! Membership ${info.planName} aktif.')),
+      );
+    }
+    if (mounted) _load(silent: true);
+  }
+
   @override
   Widget build(BuildContext context) {
     final showBack = widget.onBack != null || Navigator.canPop(context);
@@ -159,7 +174,12 @@ class _ProgressScreenState extends State<ProgressScreen> {
                 children: [
                   for (var i = 0; i < log.items.length; i++) ...[
                     if (i > 0) Divider(height: 1, color: Colors.grey.shade200),
-                    ActivityTile(item: log.items[i]),
+                    ActivityTile(
+                      item: log.items[i],
+                      onTap: log.items[i].isPendingPayment
+                          ? () => _resumePayment(log.items[i])
+                          : null,
+                    ),
                   ],
                 ],
               ),

@@ -4,13 +4,18 @@ import '../../core/theme/app_colors.dart';
 import 'activity.dart';
 
 /// Satu baris log aktivitas (ikon + judul + keterangan + waktu).
+/// Item pembayaran menampilkan lencana status (Menunggu / Berhasil / Gagal);
+/// bila [onTap] diisi, baris bisa diketuk (mis. lanjutkan pembayaran).
 class ActivityTile extends StatelessWidget {
   final ActivityItem item;
-  const ActivityTile({super.key, required this.item});
+  final VoidCallback? onTap;
+  const ActivityTile({super.key, required this.item, this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
+    final pay = item.payment;
+    final tinted = pay != null;
+    final content = Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -19,10 +24,14 @@ class ActivityTile extends StatelessWidget {
             width: 34,
             height: 34,
             decoration: BoxDecoration(
-              color: AppColors.purpleSoft,
+              color: tinted ? item.color.withValues(alpha: 0.12) : AppColors.purpleSoft,
               shape: BoxShape.circle,
             ),
-            child: Icon(item.icon, size: 17, color: AppColors.purple),
+            child: Icon(
+              item.icon,
+              size: 17,
+              color: tinted ? item.color : AppColors.purple,
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -40,6 +49,26 @@ class ActivityTile extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(color: Colors.grey.shade700, fontSize: 12),
                   ),
+                if (pay != null) ...[
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      _statusBadge(pay),
+                      if (onTap != null) ...[
+                        const SizedBox(width: 8),
+                        Text(
+                          'Ketuk untuk bayar',
+                          style: TextStyle(
+                            color: item.color,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        Icon(Icons.chevron_right, size: 14, color: item.color),
+                      ],
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
@@ -49,6 +78,35 @@ class ActivityTile extends StatelessWidget {
             style: const TextStyle(color: Colors.grey, fontSize: 11),
           ),
         ],
+      ),
+    );
+    if (onTap == null) return content;
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: onTap,
+      child: content,
+    );
+  }
+
+  Widget _statusBadge(PaymentInfo pay) {
+    final label = pay.isPending
+        ? 'Menunggu pembayaran'
+        : pay.isFailed
+        ? 'Gagal'
+        : 'Berhasil';
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: item.color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: item.color,
+          fontSize: 10.5,
+          fontWeight: FontWeight.w700,
+        ),
       ),
     );
   }

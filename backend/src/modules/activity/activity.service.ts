@@ -3,15 +3,35 @@ import { PrismaService } from '../../database/prisma/prisma.service';
 
 export type ActivityType = 'MEMBERSHIP' | 'BOOKING' | 'SESSION' | 'WORKOUT';
 
+/** Status pembayaran untuk tampilan riwayat: PENDING (menunggu) | PAID (berhasil) | FAILED (gagal). */
+export type PaymentState = 'PENDING' | 'PAID' | 'FAILED';
+
+/** Data yang dibutuhkan app untuk melanjutkan pembayaran dari riwayat. */
+export interface PaymentInfo {
+  membershipId: string;
+  status: PaymentState;
+  /** Hanya terisi saat PENDING, supaya halaman bayar bisa dibuka lagi. */
+  redirectUrl: string | null;
+  planId: string;
+  planName: string;
+  price: number;
+  durationDays: number;
+  gymName: string;
+}
+
 export interface ActivityItem {
   id: string;
   type: ActivityType;
   title: string;
   subtitle: string;
   at: Date;
+  payment?: PaymentInfo;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const MIN_MS = 60 * 1000;
+/** Tagihan PENDING lebih tua dari ini dianggap kedaluwarsa (Snap berlaku 60 menit). */
+const PENDING_TTL_MIN = 70;
 
 const BOOKING_TITLE: Record<string, string> = {
   PENDING: 'Request sesi dikirim',
@@ -31,7 +51,7 @@ export class ActivityService {
     const [memberships, bookings, sessions, logs, workoutsThisWeek, totalWorkouts] =
       await Promise.all([
         this.prisma.gymMembership.findMany({
-          where: { userId: clientId, status: { in: ['ACTIVE', 'EXPIRED'] } },
+          where: { userId: clientId, status: { in: ['PENDING', 'ACTIVE', 'EXPIRED', 'FAILED'] } },
           include: { gym: true, plan: true },
           orderBy: { createdAt: 'desc' },
           take: limit,
@@ -60,13 +80,35 @@ export class ActivityService {
       ]);
 
     const items: ActivityItem[] = [
-      ...memberships.map((m) => ({
-        id: `m-${m.id}`,
-        type: 'MEMBERSHIP' as const,
-        title: `Membership ${m.plan.name} dibeli`,
-        subtitle: m.gym.name,
-        at: m.createdAt,
-      })),
+      ...memberships.map((m) => {
+        // PENDING yang sudah lewat masa berlakunya ditampilkan sebagai gagal.
+        const stale = m.status === 'PENDING' && m.createdAt.getTime() < Date.now() - PENDING_TTL_MIN * MIN_MS;
+        const state: PaymentState =
+          m.status === 'PENDING' && !stale ? 'PENDING' : m.status === 'FAILED' || stale ? 'FAILED' : 'PAID';
+        const title =
+          state === 'PENDING'
+            ? `Menunggu pembayaran Membership ${m.plan.name}`
+            : state === 'FAILED'
+              ? `Pembayaran Membership ${m.plan.name} gagal`
+              : `Membership ${m.plan.name} dibeli`;
+        return {
+          id: `m-${m.id}`,
+          type: 'MEMBERSHIP' as const,
+          title,
+          subtitle: m.gym.name,
+          at: m.createdAt,
+          payment: {
+            membershipId: m.id,
+            status: state,
+            redirectUrl: state === 'PENDING' ? m.redirectUrl : null,
+            planId: m.planId,
+            planName: m.plan.name,
+            price: m.price,
+            durationDays: m.plan.durationDays,
+            gymName: m.gym.name,
+          },
+        };
+      }),
       ...bookings.map((b) => ({
         id: `b-${b.id}`,
         type: 'BOOKING' as const,

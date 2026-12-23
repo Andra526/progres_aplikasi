@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/errors/error_message.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/formatters.dart';
+import '../activity/activity.dart';
 import '../gym_selection/gym.dart';
 import 'membership_repository.dart';
 
@@ -16,19 +17,45 @@ Future<bool> showPaymentDialog(
   BuildContext context, {
   required GymPlan plan,
   required String gymName,
+  PaymentResume? resume,
 }) async {
   final result = await showDialog<bool>(
     context: context,
     barrierDismissible: false,
-    builder: (_) => _PaymentDialog(plan: plan, gymName: gymName),
+    builder: (_) => _PaymentDialog(plan: plan, gymName: gymName, resume: resume),
   );
   return result ?? false;
+}
+
+/// Tagihan yang sudah ada (status PENDING) yang dilanjutkan dari riwayat.
+class PaymentResume {
+  final String membershipId;
+  final String? redirectUrl;
+  const PaymentResume({required this.membershipId, this.redirectUrl});
+}
+
+/// Lanjutkan pembayaran dari item riwayat: cek status, lalu buka halaman bayar lagi.
+Future<bool> showResumePaymentDialog(BuildContext context, PaymentInfo info) {
+  return showPaymentDialog(
+    context,
+    plan: info.toPlan(),
+    gymName: info.gymName,
+    resume: PaymentResume(
+      membershipId: info.membershipId,
+      redirectUrl: info.redirectUrl,
+    ),
+  );
 }
 
 class _PaymentDialog extends StatefulWidget {
   final GymPlan plan;
   final String gymName;
-  const _PaymentDialog({required this.plan, required this.gymName});
+  final PaymentResume? resume;
+  const _PaymentDialog({
+    required this.plan,
+    required this.gymName,
+    this.resume,
+  });
 
   @override
   State<_PaymentDialog> createState() => _PaymentDialogState();
@@ -50,6 +77,22 @@ class _PaymentDialogState extends State<_PaymentDialog>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    final resume = widget.resume;
+    if (resume != null) {
+      // Lanjutkan tagihan lama: langsung masuk ke tampilan menunggu.
+      _membershipId = resume.membershipId;
+      _payUrl = resume.redirectUrl;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _startResume());
+    }
+  }
+
+  /// Cek dulu (bisa jadi sudah dibayar/kedaluwarsa), baru buka halaman bayar.
+  Future<void> _startResume() async {
+    await _check();
+    if (!mounted || !_waiting) return;
+    _timer?.cancel();
+    _timer = Timer.periodic(const Duration(seconds: 3), (_) => _check());
+    await _openPayPage();
   }
 
   @override

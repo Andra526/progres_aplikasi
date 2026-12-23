@@ -144,6 +144,20 @@ class _MemberHomeScreenState extends State<MemberHomeScreen> {
     if (mounted) _load();
   }
 
+  /// Ketuk tagihan "menunggu" di Aktivitas Terbaru -> lanjutkan pembayaran.
+  Future<void> _resumePayment(ActivityItem item) async {
+    final info = item.payment;
+    if (info == null) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final ok = await showResumePaymentDialog(context, info);
+    if (ok) {
+      messenger.showSnackBar(
+        SnackBar(content: Text('Pembayaran berhasil! Membership ${info.planName} aktif.')),
+      );
+    }
+    if (mounted) _load();
+  }
+
   void _soon(String feature) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('$feature akan hadir di pembaruan berikutnya.')),
@@ -734,7 +748,12 @@ class _MemberHomeScreenState extends State<MemberHomeScreen> {
           else
             for (var i = 0; i < _activities.length; i++) ...[
               if (i > 0) const Divider(height: 1, color: AppColors.line),
-              ActivityTile(item: _activities[i]),
+              ActivityTile(
+                item: _activities[i],
+                onTap: _activities[i].isPendingPayment
+                    ? () => _resumePayment(_activities[i])
+                    : null,
+              ),
             ],
         ],
       ),
