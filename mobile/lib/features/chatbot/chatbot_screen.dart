@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/errors/error_message.dart';
 import '../../core/utils/formatters.dart';
 import '../authentication/session_controller.dart';
 import 'chatbot_service.dart';
@@ -11,7 +12,7 @@ class _Msg {
   _Msg(this.text, {required this.fromUser}) : time = DateTime.now();
 }
 
-/// Halaman chat dengan asisten kebugaran (tampilan dulu, jawaban masih contoh).
+/// Halaman chat dengan asisten kebugaran GymFit AI (jawaban dari server).
 class ChatbotScreen extends StatefulWidget {
   const ChatbotScreen({super.key});
 
@@ -66,6 +67,12 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
   Future<void> _send([String? preset]) async {
     final text = (preset ?? _input.text).trim();
     if (text.isEmpty || _waiting) return;
+    // Riwayat dikirim sebagai konteks (tanpa sapaan awal, maksimal 8 pesan terakhir).
+    final history = [
+      for (final m in _messages.skip(1))
+        ChatTurn(fromUser: m.fromUser, text: m.text),
+    ];
+    final recent = history.length > 8 ? history.sublist(history.length - 8) : history;
     setState(() {
       _messages.add(_Msg(text, fromUser: true));
       _input.clear();
@@ -74,9 +81,9 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
     _toBottom();
     String reply;
     try {
-      reply = await _service.ask(text);
-    } catch (_) {
-      reply = 'Maaf, saya belum bisa menjawab sekarang. Coba lagi sebentar lagi.';
+      reply = await _service.ask(text, history: recent);
+    } catch (e) {
+      reply = errorMessage(e);
     }
     if (!mounted) return;
     setState(() {

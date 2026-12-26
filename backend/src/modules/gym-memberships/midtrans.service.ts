@@ -30,6 +30,12 @@ export class MidtransService {
   get configured() {
     return this.serverKey.length > 0;
   }
+  /** Halaman tujuan setelah user selesai di Midtrans (menggantikan example.com bawaan Midtrans). */
+  private get finishUrl() {
+    return (
+      process.env.PAYMENT_FINISH_URL ?? 'https://progres-aplikasi.vercel.app/payments/finish'
+    ).trim();
+  }
   private get snapUrl() {
     return this.isProduction
       ? 'https://app.midtrans.com/snap/v1/transactions'
@@ -62,6 +68,7 @@ export class MidtransService {
         ...(input.customer.phone ? { phone: input.customer.phone } : {}),
       },
       expiry: { unit: 'minutes', duration: input.expiryMinutes ?? 60 },
+      callbacks: { finish: this.finishUrl },
     };
     let res: Response;
     try {

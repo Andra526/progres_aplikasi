@@ -13,6 +13,7 @@ import { GymApplicationsModule } from './modules/gym-applications/gym-applicatio
 import { MealPlansModule } from './modules/meal-plans/meal-plans.module';
 import { WorkoutPlansModule } from './modules/workout-plans/workout-plans.module';
 import { ActivityModule } from './modules/activity/activity.module';
+import { ChatbotModule } from './modules/chatbot/chatbot.module';
 import { SessionPackagesModule } from './modules/session-packages/session-packages.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { BookingsModule } from './modules/bookings/bookings.module';
@@ -50,6 +51,7 @@ import { UsersModule } from './modules/users/users.module';
     MealPlansModule,
     WorkoutPlansModule,
     ActivityModule,
+    ChatbotModule,
     SessionPackagesModule,
     TrainerApplicationsModule,
   ],
