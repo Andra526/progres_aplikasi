@@ -14,6 +14,12 @@ const LIMIT_COUNT = 20;
 const LIMIT_WINDOW_MS = 10 * 60 * 1000;
 const HISTORY_TURNS = 8;
 const MAX_REPLY_TOKENS = 500;
+/** Total waktu maksimal untuk semua percobaan, dan batas tiap percobaan. */
+const TOTAL_BUDGET_MS = 24000;
+const ATTEMPT_TIMEOUT_MS = 12000;
+const RETRY_DELAY_MS = 900;
+/** Status yang biasanya sementara: kuota sesaat, server sibuk. */
+const RETRYABLE = new Set([429, 500, 502, 503, 504]);
 
 const SYSTEM_PROMPT = `Kamu adalah "GymFit AI", asisten kebugaran di aplikasi GymFit (aplikasi manajemen gym: membership, booking personal trainer, rencana latihan dan makan, scan makanan).
 
@@ -40,6 +46,10 @@ export class ChatbotService {
   }
   private get model() {
     return (process.env.LLM_MODEL ?? '').trim();
+  }
+  /** Model cadangan (opsional) bila model utama sibuk atau tidak tersedia. */
+  private get fallbackModel() {
+    return (process.env.LLM_FALLBACK_MODEL ?? '').trim();
   }
 
   private checkLimit(userId: string) {
@@ -95,36 +105,71 @@ export class ChatbotService {
       { role: 'user', content: message },
     ];
 
-    let res: Response;
+    const data = await this.complete(messages);
+    const reply = String(data?.choices?.[0]?.message?.content ?? '').trim();
+    if (!reply) {
+      throw new BadGatewayException('Asisten tidak memberi jawaban. Coba ulangi pertanyaanmu.');
+    }
+    return { reply };
+  }
+
+  /**
+   * Panggil model. Error sementara (429/5xx/jaringan) dicoba ulang sekali,
+   * lalu pindah ke model cadangan bila ada. Total waktu dibatasi agar tidak melewati batas server.
+   */
+  private async complete(messages: { role: string; content: string }[]) {
+    const models = [this.model, this.fallbackModel].filter((m, i, a) => m && a.indexOf(m) === i);
+    const deadline = Date.now() + TOTAL_BUDGET_MS;
+    let lastStatus = 0;
+
+    for (const model of models) {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const remaining = deadline - Date.now();
+        if (remaining < 3000) break;
+        const r = await this.callOnce(model, messages, Math.min(ATTEMPT_TIMEOUT_MS, remaining));
+        if (r.ok) return r.data;
+        lastStatus = r.status;
+        this.log.error(
+          `LLM menolak (${r.status}) model=${model} percobaan=${attempt + 1}: ${JSON.stringify(r.data).slice(0, 400)}`,
+        );
+        // Hanya error sementara yang layak dicoba ulang di model yang sama.
+        if (!RETRYABLE.has(r.status)) break;
+        await new Promise((res) => setTimeout(res, RETRY_DELAY_MS));
+      }
+    }
+    this.log.error(`Semua percobaan LLM gagal (status terakhir ${lastStatus})`);
+    throw new BadGatewayException(
+      lastStatus === 429
+        ? 'Asisten sedang menerima terlalu banyak permintaan. Coba lagi sebentar.'
+        : 'Asisten sedang sibuk. Coba lagi sebentar.',
+    );
+  }
+
+  private async callOnce(
+    model: string,
+    messages: { role: string; content: string }[],
+    timeoutMs: number,
+  ): Promise<{ ok: boolean; status: number; data: any }> {
     try {
-      res = await fetch(`${this.baseUrl}/chat/completions`, {
+      const res = await fetch(`${this.baseUrl}/chat/completions`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${this.apiKey}`,
         },
         body: JSON.stringify({
-          model: this.model,
+          model,
           messages,
           max_tokens: MAX_REPLY_TOKENS,
           temperature: 0.6,
         }),
-        signal: AbortSignal.timeout(25000),
+        signal: AbortSignal.timeout(timeoutMs),
       });
+      const data = await res.json().catch(() => ({}));
+      return { ok: res.ok, status: res.status, data };
     } catch (e) {
-      this.log.error(`LLM tidak terjangkau: ${(e as Error).message}`);
-      throw new BadGatewayException('Asisten sedang sibuk. Coba lagi sebentar.');
+      // Jaringan putus / timeout: perlakukan seperti 503 (layak dicoba ulang).
+      return { ok: false, status: 503, data: { error: (e as Error).message } };
     }
-
-    const data: any = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      this.log.error(`LLM menolak (${res.status}): ${JSON.stringify(data).slice(0, 500)}`);
-      throw new BadGatewayException('Asisten sedang sibuk. Coba lagi sebentar.');
-    }
-    const reply = String(data?.choices?.[0]?.message?.content ?? '').trim();
-    if (!reply) {
-      throw new BadGatewayException('Asisten tidak memberi jawaban. Coba ulangi pertanyaanmu.');
-    }
-    return { reply };
   }
 }
