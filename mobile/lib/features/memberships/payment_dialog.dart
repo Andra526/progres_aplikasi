@@ -277,18 +277,16 @@ class _PaymentDialogState extends State<_PaymentDialog>
                           color: Colors.white,
                         ),
                       )
-                    : Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.lock_outline, size: 18),
-                          const SizedBox(width: 8),
-                          Flexible(
-                            child: Text(
-                              'Bayar ${formatRupiah(widget.plan.price)}',
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
+                    : FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.lock_outline, size: 18),
+                            const SizedBox(width: 8),
+                            Text('Bayar ${formatRupiah(widget.plan.price)}'),
+                          ],
+                        ),
                       ),
               ),
             ),
@@ -357,13 +355,17 @@ class _PaymentDialogState extends State<_PaymentDialog>
             style: TextStyle(color: Colors.white60, fontSize: 12),
           ),
           const SizedBox(height: 2),
-          Text(
-            formatRupiah(widget.plan.price),
-            style: const TextStyle(
-              color: AppColors.lime,
-              fontSize: 30,
-              fontWeight: FontWeight.w800,
-              height: 1.15,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              formatRupiah(widget.plan.price),
+              style: const TextStyle(
+                color: AppColors.lime,
+                fontSize: 30,
+                fontWeight: FontWeight.w800,
+                height: 1.15,
+              ),
             ),
           ),
           const SizedBox(height: 12),
@@ -463,7 +465,7 @@ class _PaymentDialogState extends State<_PaymentDialog>
               Expanded(
                 child: Text(
                   'Membership ${widget.plan.name}',
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: Colors.white,

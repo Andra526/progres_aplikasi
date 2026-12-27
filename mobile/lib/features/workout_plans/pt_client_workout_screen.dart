@@ -178,7 +178,7 @@ class PtClientWorkoutScreen extends StatelessWidget {
               ),
               Positioned(
                 right: 20,
-                bottom: 20,
+                bottom: 20 + MediaQuery.of(context).padding.bottom,
                 child: FloatingActionButton.extended(
                   heroTag: 'add-workout',
                   backgroundColor: Colors.black,

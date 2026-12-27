@@ -85,7 +85,10 @@ class _MotionScreenState extends State<MotionScreen> {
 
   @override
   void dispose() {
-    SystemChrome.setPreferredOrientations(const []); // kembali ke bebas
+    SystemChrome.setPreferredOrientations(const [
+      DeviceOrientation.portraitUp,
+      DeviceOrientation.portraitDown,
+    ]); // kembali ke potret
     _timer?.cancel();
     _sub?.cancel();
     _session.removeListener(_onSession);

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -8,6 +9,7 @@ import '../../core/config/app_config.dart';
 import '../../core/router/app_router.dart';
 import '../../core/theme/app_colors.dart';
 import '../authentication/auth_repository.dart';
+import '../gym_selection/gym_repository.dart';
 
 /// Layar pembuka bergaya neon lime. Urutan animasi:
 /// logo muncul bercahaya -> kilatan cincin orbit -> "GymFit" meluncur masuk ->
@@ -28,12 +30,12 @@ class _SplashScreenState extends State<SplashScreen>
   static const String _logoAsset = 'assets/images/logo.png';
 
   /// Waktu minimal splash tampil agar seluruh animasi terlihat utuh.
-  static const Duration _minDuration = Duration(milliseconds: 5400);
+  static const Duration _minDuration = Duration(milliseconds: 2400);
 
   /// Animasi intro (logo, orbit, judul, tagline).
   late final AnimationController _intro = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 3000),
+    duration: const Duration(milliseconds: 1500),
   );
 
   /// Isi bar progres.
@@ -55,11 +57,11 @@ class _SplashScreenState extends State<SplashScreen>
   Future<void> _run() async {
     _intro.forward();
     // Bar baru mulai bergerak setelah judul & tagline tampil.
-    Future<void>.delayed(const Duration(milliseconds: 2300), () {
+    Future<void>.delayed(const Duration(milliseconds: 1000), () {
       if (!mounted) return;
       _progress.animateTo(
         0.9,
-        duration: const Duration(milliseconds: 3000),
+        duration: const Duration(milliseconds: 1200),
         curve: Curves.easeInOut,
       );
     });
@@ -70,18 +72,22 @@ class _SplashScreenState extends State<SplashScreen>
     String route = AppRouter.login;
     try {
       final user = await AuthRepository().restore();
-      if (user != null) route = AppRouter.homeFor(user.role);
+      if (user != null) {
+        route = AppRouter.homeFor(user.role);
+        // Panaskan cache sambil splash berjalan: Beranda & tab Cabang langsung terisi.
+        unawaited(GymRepository().list().then((_) {}, onError: (_) {}));
+      }
     } catch (_) {}
 
     await minWait;
     if (!mounted) return;
     await _progress.animateTo(
       1,
-      duration: const Duration(milliseconds: 600),
+      duration: const Duration(milliseconds: 250),
       curve: Curves.easeOut,
     );
     if (!mounted) return;
-    await Future<void>.delayed(const Duration(milliseconds: 400));
+    await Future<void>.delayed(const Duration(milliseconds: 100));
     if (!mounted) return;
 
     // Pindah dengan fade halus (bukan transisi geser bawaan).
@@ -92,7 +98,7 @@ class _SplashScreenState extends State<SplashScreen>
       context,
       PageRouteBuilder<void>(
         settings: settings,
-        transitionDuration: const Duration(milliseconds: 700),
+        transitionDuration: const Duration(milliseconds: 350),
         pageBuilder: (ctx, _, _) => target.builder(ctx),
         transitionsBuilder: (ctx, animation, _, child) => FadeTransition(
           opacity: CurvedAnimation(parent: animation, curve: Curves.easeInOut),

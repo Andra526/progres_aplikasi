@@ -32,7 +32,7 @@ class _GymListScreenState extends State<GymListScreen> {
           _header(),
           Expanded(
             child: AsyncBuilder<List<Gym>>(
-              loader: _repo.list,
+              loader: () => _repo.list(),
               builder: (context, all, reload) {
                 final q = _query.toLowerCase();
                 final gyms = all
@@ -47,7 +47,10 @@ class _GymListScreenState extends State<GymListScreen> {
                   );
                 }
                 return RefreshIndicator(
-                  onRefresh: () async => reload(),
+                  onRefresh: () async {
+                    GymRepository.invalidate();
+                    reload();
+                  },
                   child: ListView.builder(
                     padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
                     itemCount: gyms.length,

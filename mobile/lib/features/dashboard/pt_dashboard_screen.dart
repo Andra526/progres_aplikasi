@@ -18,8 +18,14 @@ class PtDashboardScreen extends StatefulWidget {
 class _PtDashboardScreenState extends State<PtDashboardScreen> {
   int _currentIndex = 0;
 
+  /// Tab yang sudah pernah dibuka dipertahankan, jadi berpindah tab tidak memuat ulang data.
+  final Set<int> _visited = {0};
+
   void _goToTab(int index) {
-    setState(() => _currentIndex = index);
+    setState(() {
+      _currentIndex = index;
+      _visited.add(index);
+    });
   }
 
   @override
@@ -33,7 +39,13 @@ class _PtDashboardScreenState extends State<PtDashboardScreen> {
     ];
 
     return Scaffold(
-      body: tabs[_currentIndex],
+      body: IndexedStack(
+        index: _currentIndex,
+        children: [
+          for (var i = 0; i < tabs.length; i++)
+            _visited.contains(i) ? tabs[i] : const SizedBox.shrink(),
+        ],
+      ),
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
           color: Colors.white,

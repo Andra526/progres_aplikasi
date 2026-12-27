@@ -91,8 +91,11 @@ class _TrainerChatScreenState extends State<TrainerChatScreen> {
             ),
           ),
           Container(
-            padding: const EdgeInsets.all(12),
             color: Colors.white,
+            child: SafeArea(
+              top: false,
+              child: Padding(
+            padding: const EdgeInsets.all(12),
             child: Row(
               children: [
                 Expanded(
@@ -128,6 +131,8 @@ class _TrainerChatScreenState extends State<TrainerChatScreen> {
                   ),
                 ),
               ],
+            ),
+              ),
             ),
           ),
         ],

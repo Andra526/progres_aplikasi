@@ -249,11 +249,15 @@ class _ChatbotScreenState extends State<ChatbotScreen>
                         ),
                       ),
                       const SizedBox(width: 5),
-                      Text(
+                      Flexible(
+                        child: Text(
                         _waiting ? 'Sedang mengetik…' : 'Asisten kebugaran • Online',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 12,
                           color: _waiting ? Colors.orange.shade800 : const Color(0xFF22A34A),
+                        ),
                         ),
                       ),
                     ],

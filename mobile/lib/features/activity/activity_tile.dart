@@ -15,6 +15,12 @@ class ActivityTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final pay = item.payment;
     final tinted = pay != null;
+    // Layar sempit: waktu ditaruh di bawah teks supaya judul punya ruang lebih.
+    final narrow = MediaQuery.of(context).size.width < 360;
+    final timeText = Text(
+      formatActivityTime(item.at),
+      style: const TextStyle(color: Colors.grey, fontSize: 11),
+    );
     final content = Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
@@ -49,34 +55,37 @@ class ActivityTile extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(color: Colors.grey.shade700, fontSize: 12),
                   ),
+                if (narrow) ...[const SizedBox(height: 2), timeText],
                 if (pay != null) ...[
                   const SizedBox(height: 6),
-                  Row(
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       _statusBadge(pay),
-                      if (onTap != null) ...[
-                        const SizedBox(width: 8),
-                        Text(
-                          'Ketuk untuk bayar',
-                          style: TextStyle(
-                            color: item.color,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                          ),
+                      if (onTap != null)
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              'Ketuk untuk bayar',
+                              style: TextStyle(
+                                color: item.color,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            Icon(Icons.chevron_right, size: 14, color: item.color),
+                          ],
                         ),
-                        Icon(Icons.chevron_right, size: 14, color: item.color),
-                      ],
                     ],
                   ),
                 ],
               ],
             ),
           ),
-          const SizedBox(width: 8),
-          Text(
-            formatActivityTime(item.at),
-            style: const TextStyle(color: Colors.grey, fontSize: 11),
-          ),
+          if (!narrow) ...[const SizedBox(width: 8), timeText],
         ],
       ),
     );

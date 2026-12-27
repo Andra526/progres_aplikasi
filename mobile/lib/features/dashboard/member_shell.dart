@@ -6,6 +6,7 @@ import '../food_scan/food_scan_screen.dart';
 import '../gym_selection/gym_list_screen.dart';
 import '../profile/member_profile_screen.dart';
 import 'member_home_screen.dart';
+import 'tab_signals.dart';
 
 /// Kerangka halaman utama Member: 4 tab dan tombol Scan di tengah (ala QRIS).
 class MemberShell extends StatefulWidget {
@@ -18,7 +19,22 @@ class MemberShell extends StatefulWidget {
 class _MemberShellState extends State<MemberShell> {
   int _currentIndex = 0;
 
-  void _goHome() => setState(() => _currentIndex = 0);
+  /// Tab yang sudah pernah dibuka. Tab dibuat saat pertama dibuka lalu dipertahankan,
+  /// jadi berpindah tab tidak memuat ulang data dari awal.
+  final Set<int> _visited = {0};
+
+  void _select(int index) {
+    if (index == _currentIndex) return;
+    setState(() {
+      // Kembali ke Beranda: segarkan diam-diam (tanpa layar loading).
+      if (index == 0) homeRefresh.value++;
+      _currentIndex = index;
+      _visited.add(index);
+    });
+    memberTab.value = index;
+  }
+
+  void _goHome() => _select(0);
 
   void _openScan() {
     Navigator.push(
@@ -43,7 +59,13 @@ class _MemberShellState extends State<MemberShell> {
         if (!didPop) _goHome();
       },
       child: Scaffold(
-        body: _screens[_currentIndex],
+        body: IndexedStack(
+          index: _currentIndex,
+          children: [
+            for (var i = 0; i < _screens.length; i++)
+              _visited.contains(i) ? _screens[i] : const SizedBox.shrink(),
+          ],
+        ),
         floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
         floatingActionButton: SizedBox(
           width: 64,
@@ -94,7 +116,7 @@ class _MemberShellState extends State<MemberShell> {
     final selected = _currentIndex == index;
     return Expanded(
       child: InkWell(
-        onTap: () => setState(() => _currentIndex = index),
+        onTap: () => _select(index),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [

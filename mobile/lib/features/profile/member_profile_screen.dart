@@ -9,6 +9,7 @@ import '../../shared/widgets/user_avatar.dart';
 import '../authentication/logout.dart';
 import '../authentication/session_controller.dart';
 import '../memberships/membership.dart';
+import '../dashboard/tab_signals.dart';
 import '../memberships/membership_repository.dart';
 import '../training_sessions/workout_history_sheet.dart';
 import 'account_screens.dart';
@@ -409,36 +410,63 @@ class _MembershipBadge extends StatefulWidget {
 }
 
 class _MembershipBadgeState extends State<_MembershipBadge> {
-  late final Future<Membership?> _future = MembershipRepository().active();
+  Membership? _data;
+  bool _done = false;
+
+  @override
+  void initState() {
+    super.initState();
+    memberTab.addListener(_onTab);
+    _fetch();
+  }
+
+  @override
+  void dispose() {
+    memberTab.removeListener(_onTab);
+    super.dispose();
+  }
+
+  /// Tab Profil dibuka kembali -> segarkan diam-diam (label lama tetap tampil).
+  void _onTab() {
+    if (memberTab.value == 3) _fetch();
+  }
+
+  Future<void> _fetch() async {
+    try {
+      final m = await MembershipRepository().active();
+      if (!mounted) return;
+      setState(() {
+        _data = m;
+        _done = true;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _done = true);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<Membership?>(
-      future: _future,
-      builder: (context, snapshot) {
-        final done = snapshot.connectionState == ConnectionState.done;
-        final active = done && !snapshot.hasError && snapshot.data != null;
-        final label = !done
-            ? 'Memuat...'
-            : active
-                ? 'Member Aktif (${snapshot.data!.planName})'
-                : 'Belum Member';
-        return Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-          decoration: BoxDecoration(
-            color: active ? AppColors.lime : Colors.white.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(6),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w800,
-              color: active ? Colors.black : Colors.white,
-            ),
-          ),
-        );
-      },
+    final active = _done && _data != null;
+    final label = !_done
+        ? 'Memuat...'
+        : active
+            ? 'Member Aktif (${_data!.planName})'
+            : 'Belum Member';
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+      decoration: BoxDecoration(
+        color: active ? AppColors.lime : Colors.white.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 11.5,
+          fontWeight: FontWeight.w800,
+          color: active ? Colors.black : Colors.white,
+        ),
+      ),
     );
   }
 }

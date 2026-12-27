@@ -19,11 +19,13 @@ import '../session_packages/session_quota_card.dart';
 import '../bookings/my_bookings_screen.dart';
 import '../chatbot/chatbot_screen.dart';
 import '../exercises/exercises_screen.dart';
+import '../gym_selection/gym_picker_sheet.dart';
 import '../gym_selection/gym_repository.dart';
 import '../gym_selection/gym.dart';
 import '../meal_plans/nutrition_plan_screen.dart';
 import '../memberships/membership_repository.dart';
 import '../notifications/notification_store.dart';
+import 'tab_signals.dart';
 import '../notifications/notifications_screen.dart';
 import '../../shared/widgets/user_avatar.dart';
 import '../memberships/membership.dart';
@@ -58,34 +60,51 @@ class _MemberHomeScreenState extends State<MemberHomeScreen> {
   @override
   void initState() {
     super.initState();
+    homeRefresh.addListener(_onHomeRefresh);
     _load();
   }
 
   @override
   void dispose() {
+    homeRefresh.removeListener(_onHomeRefresh);
     _timer?.cancel();
     super.dispose();
   }
 
-  Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
+  void _onHomeRefresh() {
+    if (mounted && !_loading) _load(silent: true);
+  }
+
+  /// Muat data Beranda. Semua permintaan berjalan bersamaan (bukan berurutan).
+  /// [silent]: jangan tampilkan layar loading, data lama tetap tampil sampai yang baru tiba.
+  /// [force]: abaikan cache daftar cabang (dipakai saat tarik-untuk-segarkan).
+  Future<void> _load({bool force = false, bool silent = false}) async {
+    if (!silent) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
     try {
       unawaited(NotificationStore.instance.refresh());
-      final gyms = await _gymRepo.list();
-      final active = await _membershipRepo.active();
-      // Log aktivitas bersifat pelengkap: bila gagal, Beranda tetap tampil.
-      List<ActivityItem> activities = [];
-      try {
-        activities = (await _activityRepo.mine()).items.take(5).toList();
-      } catch (_) {}
-      List<SessionPackage> packages = [];
-      try {
-        packages = await _packageRepo.mine();
-      } catch (_) {}
+      // Log aktivitas dan paket sesi bersifat pelengkap: bila gagal, Beranda tetap tampil.
+      final results = await Future.wait<Object?>([
+        _gymRepo.list(force: force),
+        _membershipRepo.active(),
+        _activityRepo
+            .mine()
+            .then<Object?>((log) => log.items.take(5).toList())
+            .catchError((_) => <ActivityItem>[]),
+        _packageRepo
+            .mine()
+            .then<Object?>((p) => p)
+            .catchError((_) => <SessionPackage>[]),
+      ]);
       if (!mounted) return;
+      final gyms = results[0] as List<Gym>;
+      final active = results[1] as Membership?;
+      final activities = results[2] as List<ActivityItem>;
+      final packages = results[3] as List<SessionPackage>;
 
       Gym? selected;
       final keepId = _selected?.id ?? active?.gymId;
@@ -104,10 +123,18 @@ class _MemberHomeScreenState extends State<MemberHomeScreen> {
         _packages = packages;
         _remainingSeconds = active?.remainingSeconds ?? 0;
         _loading = false;
+        _error = null;
       });
       _startCountdown();
     } catch (e) {
       if (!mounted) return;
+      if (silent) {
+        // Data lama tetap tampil; kabari hanya bila pengguna menarik untuk menyegarkan.
+        if (force) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(errorMessage(e))));
+        }
+        return;
+      }
       setState(() {
         _loading = false;
         _error = errorMessage(e);
@@ -127,7 +154,7 @@ class _MemberHomeScreenState extends State<MemberHomeScreen> {
         setState(() => _remainingSeconds--);
       } else {
         timer.cancel();
-        _load(); // masa aktif habis -> muat ulang status
+        _load(silent: true); // masa aktif habis -> muat ulang status
       }
     });
   }
@@ -141,7 +168,7 @@ class _MemberHomeScreenState extends State<MemberHomeScreen> {
     messenger.showSnackBar(
       SnackBar(content: Text('Pembayaran berhasil! Membership ${plan.name} aktif.')),
     );
-    if (mounted) _load();
+    if (mounted) _load(silent: true);
   }
 
   /// Ketuk tagihan "menunggu" di Aktivitas Terbaru -> lanjutkan pembayaran.
@@ -155,7 +182,7 @@ class _MemberHomeScreenState extends State<MemberHomeScreen> {
         SnackBar(content: Text('Pembayaran berhasil! Membership ${info.planName} aktif.')),
       );
     }
-    if (mounted) _load();
+    if (mounted) _load(silent: true);
   }
 
   void _soon(String feature) {
@@ -198,7 +225,7 @@ class _MemberHomeScreenState extends State<MemberHomeScreen> {
       backgroundColor: AppColors.background,
       body: SafeArea(
         child: RefreshIndicator(
-          onRefresh: _load,
+          onRefresh: () => _load(force: true, silent: true),
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
@@ -314,52 +341,96 @@ class _MemberHomeScreenState extends State<MemberHomeScreen> {
     );
   }
 
+  Future<void> _pickGym() async {
+    final picked = await showGymPicker(
+      context,
+      gyms: _gyms,
+      selectedId: _selected?.id,
+      activeGymId: _active?.gymId,
+    );
+    if (picked != null && mounted && picked.id != _selected?.id) {
+      setState(() => _selected = picked);
+    }
+  }
+
+  /// Kartu "Cabang aktif": ketuk untuk membuka lembar pilih cabang.
   Widget _gymPicker() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.line),
-        boxShadow: softShadow(),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.location_on, color: AppColors.purple, size: 20),
-          const SizedBox(width: 10),
-          Expanded(
-            child: DropdownButtonHideUnderline(
-              child: DropdownButton<String>(
-                value: _selected?.id,
-                isExpanded: true,
-                hint: const Text('Belum ada cabang'),
-                icon: const Icon(Icons.keyboard_arrow_down, color: Colors.black54),
-                items: _gyms
-                    .map(
-                      (g) => DropdownMenuItem<String>(
-                        value: g.id,
-                        child: Text(
-                          g.name,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.black87,
-                          ),
-                        ),
-                      ),
-                    )
-                    .toList(),
-                onChanged: (String? id) {
-                  if (id == null) return;
-                  setState(() {
-                    _selected = _gyms.firstWhere((g) => g.id == id);
-                  });
-                },
+    final gym = _selected;
+    final canChange = _gyms.length > 1;
+    final place = gym == null
+        ? ''
+        : [gym.address, gym.city].where((e) => e.trim().isNotEmpty).join(', ');
+    return Pressable(
+      onTap: canChange ? _pickGym : null,
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: AppColors.line),
+          boxShadow: softShadow(),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: AppColors.limeSoft,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: const Icon(Icons.location_on_rounded, color: Colors.black87, size: 22),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Cabang aktif',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: Colors.grey.shade600,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    gym?.name ?? 'Belum ada cabang',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                  ),
+                  if (place.isNotEmpty)
+                    Text(
+                      place,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                    ),
+                ],
               ),
             ),
-          ),
-        ],
+            if (canChange) ...[
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF3F3F1),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('Ganti', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                    SizedBox(width: 4),
+                    Icon(Icons.unfold_more_rounded, size: 16),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }
@@ -419,7 +490,7 @@ class _MemberHomeScreenState extends State<MemberHomeScreen> {
       child: Pressable(
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 4),
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 2),
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(20),
@@ -434,7 +505,8 @@ class _MemberHomeScreenState extends State<MemberHomeScreen> {
                 label,
                 textAlign: TextAlign.center,
                 maxLines: 2,
-                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, height: 1.2),
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, height: 1.2),
               ),
             ],
           ),
@@ -467,7 +539,7 @@ class _MemberHomeScreenState extends State<MemberHomeScreen> {
       child: Pressable(
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(20),
@@ -476,13 +548,14 @@ class _MemberHomeScreenState extends State<MemberHomeScreen> {
           ),
           child: Row(
             children: [
-              _limeIcon(icon, size: 38),
-              const SizedBox(width: 10),
+              _limeIcon(icon, size: 36),
+              const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   label,
                   maxLines: 2,
-                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, height: 1.2),
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, height: 1.2),
                 ),
               ),
             ],
@@ -557,12 +630,16 @@ class _MemberHomeScreenState extends State<MemberHomeScreen> {
           const SizedBox(height: 16),
           const Text('Waktu Berakhir:', style: TextStyle(color: Colors.white54, fontSize: 12)),
           const SizedBox(height: 4),
-          Text(
-            formatCountdown(_remainingSeconds),
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 26,
-              fontWeight: FontWeight.bold,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              formatCountdown(_remainingSeconds),
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 26,
+                fontWeight: FontWeight.bold,
+              ),
             ),
           ),
         ],

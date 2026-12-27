@@ -18,6 +18,10 @@ class NetworkThumb extends StatelessWidget {
   final double radius;
   final IconData fallbackIcon;
 
+  /// Lebar (piksel) untuk decode gambar. Isi untuk gambar kecil (thumbnail) supaya
+  /// foto besar tidak didecode penuh: lebih hemat memori dan lebih cepat tampil.
+  final int? cacheWidth;
+
   const NetworkThumb({
     super.key,
     required this.url,
@@ -25,6 +29,7 @@ class NetworkThumb extends StatelessWidget {
     this.height,
     this.radius = 12,
     this.fallbackIcon = Icons.fitness_center,
+    this.cacheWidth,
   });
 
   @override
@@ -48,6 +53,7 @@ class NetworkThumb extends StatelessWidget {
         child: Image.network(
           resolveImageUrl(url),
           fit: BoxFit.cover,
+          cacheWidth: cacheWidth,
           errorBuilder: (context, error, stackTrace) {
             return Container(
               color: Colors.grey.shade200,
