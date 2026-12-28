@@ -38,3 +38,29 @@ export async function withToast<T>(
     return undefined;
   }
 }
+
+/** Hitung mundur berbasis waktu nyata (tetap akurat walau tab sempat tidak aktif). */
+export function useCountdown() {
+  const [target, setTarget] = useState(0);
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    if (!target) return;
+    const id = window.setInterval(() => {
+      setNow(Date.now());
+      if (Date.now() >= target) window.clearInterval(id);
+    }, 250);
+    return () => window.clearInterval(id);
+  }, [target]);
+
+  const start = useCallback((seconds: number) => {
+    setNow(Date.now());
+    setTarget(Date.now() + seconds * 1000);
+  }, []);
+
+  return { left: target ? Math.max(0, Math.ceil((target - now) / 1000)) : 0, start };
+}
+
+/** 125 -> "02:05" */
+export const clock = (sec: number) =>
+  `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;

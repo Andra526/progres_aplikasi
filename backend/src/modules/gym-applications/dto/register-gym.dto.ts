@@ -7,6 +7,8 @@ export class RegisterGymDto {
   @IsDateString() birthDate: string;
   @IsEmail() email: string;
   @IsString() @MinLength(6) password: string;
+  /** Bukti email sudah terverifikasi OTP (dari POST /gym-applications/verify-otp). */
+  @IsString() @MinLength(20) verificationToken: string;
   @IsOptional() @IsString() phone?: string;
 
   @IsString() @MinLength(3) gymName: string;

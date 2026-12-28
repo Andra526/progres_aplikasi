@@ -12,6 +12,7 @@ import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
+import { MailService } from '../src/modules/mail/mail.service';
 import { TestSchema, createTestSchema } from './helpers/test-db';
 
 // PNG 1x1
@@ -19,6 +20,19 @@ const PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
   'base64',
 );
+
+// Email keluar ditangkap (tidak benar-benar dikirim) supaya OTP bisa dibaca tes.
+const outbox: { to: string; text: string }[] = [];
+const mailStub = {
+  send: async (to: string, _subject: string, text: string) => {
+    outbox.push({ to, text });
+    return true;
+  },
+};
+const lastOtp = (to: string) => {
+  const mail = [...outbox].reverse().find((m) => m.to === to);
+  return /Kode OTP Anda: (\d{6})/.exec(mail?.text ?? '')![1];
+};
 
 describe('Website admin (e2e)', () => {
   let app: INestApplication;
@@ -28,13 +42,26 @@ describe('Website admin (e2e)', () => {
   const login = async (identifier: string, password = 'password123') =>
     (await request(server).post('/auth/login').send({ identifier, password }).expect(201)).body.accessToken as string;
 
+  // Bukti email terverifikasi OTP per email (wajib untuk daftar gym).
+  const tokens = new Map<string, string>();
+  const verifyEmail = async (email: string) => {
+    await request(server).post('/gym-applications/send-otp').send({ email }).expect(200);
+    const res = await request(server)
+      .post('/gym-applications/verify-otp')
+      .send({ email, otp: lastOtp(email) })
+      .expect(200);
+    tokens.set(email, res.body.verificationToken);
+  };
+
   const registerGym = (over: Record<string, string> = {}, withImage = true) => {
+    const email = over.email ?? 'rina@gymbaru.com';
     let r = request(server)
       .post('/gym-applications')
+      .field('verificationToken', tokens.get(email) ?? 'x'.repeat(64))
       .field('ownerName', 'Rina Pemilik')
       .field('birthPlace', 'Surabaya')
       .field('birthDate', '1990-05-17')
-      .field('email', over.email ?? 'rina@gymbaru.com')
+      .field('email', email)
       .field('password', 'rahasia123')
       .field('gymName', over.gymName ?? 'Iron Temple Surabaya')
       .field('city', 'Surabaya')
@@ -46,11 +73,16 @@ describe('Website admin (e2e)', () => {
   beforeAll(async () => {
     testDb = await createTestSchema('admin');
     execSync('npx ts-node prisma/seed.ts', { env: process.env, stdio: 'pipe' });
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(MailService)
+      .useValue(mailStub)
+      .compile();
     app = moduleRef.createNestApplication();
     app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
     await app.init();
     server = app.getHttpServer();
+    await verifyEmail('rina@gymbaru.com');
+    await verifyEmail('bima@lain.com');
   });
 
   afterAll(async () => {
@@ -73,6 +105,21 @@ describe('Website admin (e2e)', () => {
     expect(baru.trainerCount).toBe(0);
   });
 
+  it('verifikasi email OTP: jeda kirim ulang, OTP salah, tanpa verifikasi tidak bisa daftar', async () => {
+    // belum diverifikasi -> ditolak walau data lengkap
+    const res = await registerGym({ email: 'belum@verif.com', gymName: 'Gym Belum Verif' }).expect(400);
+    expect(res.body.message).toMatch(/Verifikasi email/);
+    // kirim OTP, lalu kirim ulang terlalu cepat -> 429
+    await request(server).post('/gym-applications/send-otp').send({ email: 'belum@verif.com' }).expect(200);
+    await request(server).post('/gym-applications/send-otp').send({ email: 'belum@verif.com' }).expect(429);
+    // OTP salah -> 400, OTP benar -> dapat token
+    const wrong = lastOtp('belum@verif.com') === '000000' ? '111111' : '000000';
+    await request(server).post('/gym-applications/verify-otp').send({ email: 'belum@verif.com', otp: wrong }).expect(400);
+    await request(server).post('/gym-applications/verify-otp').send({ email: 'belum@verif.com', otp: lastOtp('belum@verif.com') }).expect(200);
+    // email yang sudah jadi akun tidak bisa dikirimi OTP daftar
+    await request(server).post('/gym-applications/send-otp').send({ email: 'admin@gymfit.com' }).expect(409);
+  });
+
   it('pendaftaran ditolak: email/nama ganda (409), data kurang (400), file bukan gambar (400) -- tanpa file sisa', async () => {
     await registerGym().expect(409); // email sama
     await registerGym({ email: 'lain@x.com', gymName: 'Iron Temple Surabaya' }).expect(409);
@@ -80,6 +127,7 @@ describe('Website admin (e2e)', () => {
     await registerGym({ email: 'a@x.com', gymName: 'Gym Lain' }, true).field('city', 'x').expect(400); // city 'x' < 2 char
     await request(server)
       .post('/gym-applications')
+      .field('verificationToken', 'x'.repeat(64))
       .field('ownerName', 'Bad').field('birthPlace', 'x1').field('birthDate', '2000-01-01')
       .field('email', 'bad@x.com').field('password', 'abcdef').field('gymName', 'Gym Bad')
       .field('city', 'Kota').field('address', 'Jalan panjang 1')

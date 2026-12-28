@@ -4,6 +4,7 @@ import * as bcrypt from 'bcryptjs';
 import { createHmac, randomBytes, randomInt } from 'crypto';
 import { PrismaService } from '../../database/prisma/prisma.service';
 import { MailService } from '../mail/mail.service';
+import { otpEmail } from '../mail/otp-email';
 
 const TTL = 5 * 60_000;
 const INVALID = 'Kode OTP salah atau sudah kedaluwarsa';
@@ -54,11 +55,8 @@ export class PasswordResetService {
       update: data,
     });
     // di-await: di serverless (Vercel) proses bisa dihentikan setelah respons terkirim
-    await this.mail.send(
-      user.email,
-      'Kode OTP reset password GymFit',
-      `Kode OTP Anda: ${otp}\nBerlaku 5 menit. Abaikan email ini jika Anda tidak memintanya.`,
-    );
+    const mail = otpEmail({ otp, purpose: 'reset', minutes: TTL / 60_000 });
+    await this.mail.send(user.email, mail.subject, mail.text, mail.html);
     return reply;
   }
 

@@ -1,6 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router-dom';
-import toast from 'react-hot-toast';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth';
 import { Field, Logo } from '../components/ui';
 import { withToast } from '../hooks';
@@ -8,7 +7,9 @@ import { withToast } from '../hooks';
 export default function Login() {
   const { user, login } = useAuth();
   const nav = useNavigate();
-  const [email, setEmail] = useState('');
+  // Setelah reset password, email terisi otomatis dari halaman Lupa Password.
+  const prefill = (useLocation().state as { email?: string } | null)?.email ?? '';
+  const [email, setEmail] = useState(prefill);
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -36,18 +37,16 @@ export default function Login() {
         <h1>Masuk</h1>
         <p className="muted">Admin gym atau Superadmin — gunakan email akun Anda.</p>
         <Field label="Email">
-          <input type="email" required autoFocus value={email} onChange={(e) => setEmail(e.target.value)} placeholder="nama@email.com" />
+          <input type="email" required autoFocus={!prefill} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="nama@email.com" />
         </Field>
         <Field label="Password">
-          <input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" />
+          <input type="password" required autoFocus={!!prefill} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" />
         </Field>
         <button className="btn btn-dark btn-block" disabled={busy}>{busy ? 'Masuk…' : 'Masuk'}</button>
         <p className="muted center">
           Belum punya gym di GymFit? <Link to="/daftar">Daftarkan gym</Link>
         </p>
-        <button type="button" className="link-btn" onClick={() => toast('Hubungi pengelola sistem untuk reset password.', { icon: 'ℹ️' })}>
-          Lupa password?
-        </button>
+        <Link to="/lupa-password" className="link-btn">Lupa password?</Link>
       </form>
     </div>
   );

@@ -12,15 +12,15 @@ import * as nodemailer from 'nodemailer';
 export class MailService {
   private readonly logger = new Logger('Mail');
 
-  async send(to: string, subject: string, text: string): Promise<boolean> {
+  async send(to: string, subject: string, text: string, html?: string): Promise<boolean> {
     const { SMTP_USER, SMTP_PASS, RESEND_API_KEY } = process.env;
-    if (SMTP_USER && SMTP_PASS) return this.viaSmtp(to, subject, text);
-    if (RESEND_API_KEY) return this.viaResend(RESEND_API_KEY, to, subject, text);
+    if (SMTP_USER && SMTP_PASS) return this.viaSmtp(to, subject, text, html);
+    if (RESEND_API_KEY) return this.viaResend(RESEND_API_KEY, to, subject, text, html);
     this.logger.log(`(email tidak dikirim, belum ada SMTP/Resend) ke=${to} | ${subject}\n${text}`);
     return false;
   }
 
-  private async viaSmtp(to: string, subject: string, text: string) {
+  private async viaSmtp(to: string, subject: string, text: string, html?: string) {
     try {
       const port = Number(process.env.SMTP_PORT ?? 465);
       const transport = nodemailer.createTransport({
@@ -34,6 +34,7 @@ export class MailService {
         to,
         subject,
         text,
+        ...(html ? { html } : {}),
       });
       return true;
     } catch (e) {
@@ -42,7 +43,7 @@ export class MailService {
     }
   }
 
-  private async viaResend(key: string, to: string, subject: string, text: string) {
+  private async viaResend(key: string, to: string, subject: string, text: string, html?: string) {
     try {
       const res = await fetch('https://api.resend.com/emails', {
         method: 'POST',
@@ -52,6 +53,7 @@ export class MailService {
           to: [to],
           subject,
           text,
+          ...(html ? { html } : {}),
         }),
       });
       if (!res.ok) {

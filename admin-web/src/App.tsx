@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import AdminLayout from './components/AdminLayout';
 import Landing from './pages/Landing';
 import Login from './pages/Login';
+import ForgotPassword from './pages/ForgotPassword';
 import Register from './pages/Register';
 import Bookings from './pages/admin/Bookings';
 import Branch from './pages/admin/Branch';
@@ -20,6 +21,7 @@ export default function App() {
       <Route path="/" element={<Landing />} />
       <Route path="/daftar" element={<Register />} />
       <Route path="/masuk" element={<Login />} />
+      <Route path="/lupa-password" element={<ForgotPassword />} />
       <Route path="/admin" element={<AdminLayout />}>
         <Route index element={<DashboardPage />} />
         <Route path="cabang" element={<Branch />} />

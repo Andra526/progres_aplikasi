@@ -58,6 +58,19 @@ model PasswordReset {
   sentAt      DateTime  @default(now())
 }
 
+// Verifikasi email saat daftar gym via website (OTP 6 digit): hanya hash yang disimpan,
+// satu baris per email. Setelah OTP benar, tokenHash dipakai sebagai bukti verifikasi.
+model EmailVerification {
+  email       String    @id
+  otpHash     String?
+  tokenHash   String?
+  expiresAt   DateTime
+  attempts    Int       @default(0)
+  sentCount   Int       @default(1)
+  windowStart DateTime  @default(now())
+  sentAt      DateTime  @default(now())
+}
+
 model Gym {
   id          String   @id @default(cuid())
   name        String   @unique

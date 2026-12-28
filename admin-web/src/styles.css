@@ -430,3 +430,95 @@ button.d-sw{background:none;border:0;padding:0;cursor:pointer;font:600 13px var(
 .d-sbox input{border:0;outline:0;background:none;flex:1;font:inherit;padding:0;min-width:0;box-shadow:none}
 .d-sbox input:focus{box-shadow:none}
 button.d-chip{cursor:pointer}
+
+/* ===== Lupa password & verifikasi OTP (efek ala sakuga) ===== */
+.small { font-size: 12.5px; }
+.link-btn.inline { display: inline; padding: 0; font-size: inherit; }
+.link-btn:disabled { opacity: .5; cursor: not-allowed; text-decoration: none; }
+a.link-btn { display: inline-block; }
+.mail-chip { background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 1px 7px; color: var(--ink); word-break: break-all; font-weight: 600; }
+
+/* Indikator langkah */
+.stepper { list-style: none; margin: 0 0 8px; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+.stepper .bar { display: block; height: 4px; border-radius: 4px; background: var(--line); position: relative; overflow: hidden; }
+.stepper .bar::after { content: ''; position: absolute; inset: 0; background: var(--ink); transform: scaleX(0); transform-origin: left; transition: transform .6s cubic-bezier(.2, .8, .2, 1); }
+.stepper .done .bar::after { transform: scaleX(1); }
+.stepper .now .bar::after { transform: scaleX(1); background: var(--lime-d); animation: barPulse 1.6s ease-in-out infinite; }
+.stepper .lbl { display: block; margin-top: 6px; font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stepper .now .lbl { color: var(--ink); font-weight: 600; }
+@keyframes barPulse { 50% { opacity: .55; } }
+
+/* Masuk bertahap: halaman bergeser masuk, isinya muncul berurutan */
+.step-in { animation: stepIn .42s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes stepIn { from { opacity: 0; transform: translateX(26px); } }
+.stagger > * > * { animation: rise .5s cubic-bezier(.2, .8, .2, 1) both; }
+.stagger > * > *:nth-child(2) { animation-delay: .05s; }
+.stagger > * > *:nth-child(3) { animation-delay: .1s; }
+.stagger > * > *:nth-child(4) { animation-delay: .15s; }
+.stagger > * > *:nth-child(5) { animation-delay: .2s; }
+.stagger > * > *:nth-child(n+6) { animation-delay: .25s; }
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+
+/* Kotak OTP */
+.otp { display: flex; gap: 10px; justify-content: center; position: relative; margin: 6px 0; }
+.otp-box { width: 52px; height: 62px; padding: 0; text-align: center; font: 700 26px var(--mono); border: 2px solid var(--line-2); border-radius: 8px; background: #fff; color: var(--ink); caret-color: transparent; transition: border-color .15s, box-shadow .15s, transform .15s, background .2s; }
+.otp-box:focus { border-color: var(--ink); box-shadow: 0 0 0 4px rgba(200, 240, 60, .6); transform: translateY(-3px); }
+.otp-box.filled { border-color: var(--ink); background: #fbfbf6; }
+.otp-box.pop { animation: otpPop .42s cubic-bezier(.2, 1.6, .4, 1); }
+@keyframes otpPop { 0% { transform: scale(.78); } 60% { transform: scale(1.16); } 100% { transform: scale(1); } }
+.otp.shake { animation: otpShake .5s; }
+@keyframes otpShake { 10%, 90% { transform: translateX(-2px); } 20%, 80% { transform: translateX(4px); } 30%, 50%, 70% { transform: translateX(-8px); } 40%, 60% { transform: translateX(8px); } }
+.otp.error .otp-box { border-color: var(--red); background: #fff1f0; color: var(--red); }
+.otp.ok .otp-box { border-color: var(--lime-d); background: var(--lime); animation: okHop .55s cubic-bezier(.2, 1.4, .4, 1) both; animation-delay: calc(var(--i) * 70ms); }
+@keyframes okHop { 0% { transform: translateY(0); } 40% { transform: translateY(-12px) scale(1.1); } 100% { transform: translateY(0); } }
+.otp-msg { text-align: center; font-size: 13px; color: var(--muted); min-height: 20px; font-variant-numeric: tabular-nums; }
+.otp-msg.warn { color: var(--red); font-weight: 600; }
+
+/* Garis kecepatan saat kode benar */
+.speed-lines { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; }
+.speed-lines i { position: absolute; left: 0; top: 0; width: 34px; height: 3px; border-radius: 3px; background: var(--lime-d); transform-origin: 0 50%; animation: lineOut .75s cubic-bezier(.1, .8, .2, 1) both; animation-delay: var(--d); }
+@keyframes lineOut { from { transform: rotate(var(--a)) translateX(40px) scaleX(.3); opacity: 1; } to { transform: rotate(var(--a)) translateX(150px) scaleX(1.3); opacity: 0; } }
+
+/* Kilau berjalan di tombol utama */
+.btn-shine { position: relative; overflow: hidden; }
+.btn-shine::after { content: ''; position: absolute; top: 0; left: -60%; width: 40%; height: 100%; background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .32), transparent); transform: skewX(-20deg); animation: shine 2.8s ease-in-out infinite; pointer-events: none; }
+.btn-shine:disabled::after { display: none; }
+@keyframes shine { 0%, 55% { left: -60%; } 100% { left: 130%; } }
+
+/* Password: tampil/sembunyi, meter kekuatan, penanda cocok */
+.pw { position: relative; }
+.pw input { padding-right: 104px; }
+.pw-toggle { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); background: none; border: 0; font: 600 12px var(--font); color: var(--muted); cursor: pointer; padding: 6px 8px; border-radius: 6px; }
+.pw-toggle:hover { background: rgba(0, 0, 0, .06); color: var(--ink); }
+.meter { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: -6px; }
+.meter i { height: 5px; border-radius: 5px; background: var(--line); transition: background .25s, transform .25s; transform-origin: left; }
+.meter.lv1 i:nth-child(-n+1) { background: var(--red); }
+.meter.lv2 i:nth-child(-n+2) { background: #e0932b; }
+.meter.lv3 i:nth-child(-n+3) { background: var(--lime-d); }
+.meter.lv4 i { background: var(--green); }
+.meter-label { margin-top: -8px; min-height: 18px; }
+.match { font-size: 13px; min-height: 18px; margin-top: -6px; }
+.match.ok { color: var(--green); font-weight: 600; animation: rise .3s both; }
+.match.no { color: var(--red); }
+
+/* Centang sukses */
+.done { justify-items: stretch; }
+.check-wrap { position: relative; width: 96px; height: 96px; margin: 8px auto 4px; }
+.check-wrap svg { position: relative; z-index: 1; }
+.check-ring, .check-tick { stroke-dasharray: 300; stroke-dashoffset: 300; animation: drawLine .7s .1s cubic-bezier(.4, 0, .2, 1) forwards; }
+.check-tick { stroke-dasharray: 70; stroke-dashoffset: 70; animation-duration: .45s; animation-delay: .65s; }
+@keyframes drawLine { to { stroke-dashoffset: 0; } }
+.check-pulse { position: absolute; inset: 0; border-radius: 50%; border: 3px solid var(--lime-d); opacity: 0; animation: pulseOut 1.4s .7s ease-out infinite; }
+@keyframes pulseOut { from { transform: scale(.9); opacity: .9; } to { transform: scale(1.9); opacity: 0; } }
+.confetti { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; }
+.confetti i { position: absolute; width: 8px; height: 12px; background: var(--c); border-radius: 2px; opacity: 0; animation: conf 1.2s var(--dl) cubic-bezier(.1, .8, .3, 1) forwards; }
+@keyframes conf { 0% { transform: translate(0, 0) rotate(0); opacity: 1; } 100% { transform: translate(var(--x), var(--y)) rotate(var(--r)); opacity: 0; } }
+
+@media (max-width: 420px) { .otp { gap: 7px; } .otp-box { width: 44px; height: 54px; font-size: 22px; } }
+
+/* Hormati pengaturan "kurangi gerakan" milik pengguna */
+@media (prefers-reduced-motion: reduce) {
+  .step-in, .stagger > * > *, .otp-box.pop, .otp.shake, .otp.ok .otp-box, .btn-shine::after, .check-pulse, .stepper .now .bar::after { animation: none !important; }
+  .check-ring, .check-tick { animation: none !important; stroke-dashoffset: 0; }
+  .speed-lines, .confetti { display: none; }
+}

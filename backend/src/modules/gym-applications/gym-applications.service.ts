@@ -5,6 +5,7 @@ import { removeUploaded, saveUploadedFiles } from '../../common/utils/upload';
 import { toPublicUser } from '../../common/utils/serializers';
 import { PrismaService } from '../../database/prisma/prisma.service';
 import { RegisterGymDto } from './dto/register-gym.dto';
+import { EmailVerificationService } from './email-verification.service';
 
 const WINDOW_MS = 60 * 60 * 1000;
 const MAX_PER_WINDOW = 10;
@@ -16,6 +17,7 @@ export class GymApplicationsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
+    private readonly verification: EmailVerificationService,
   ) {}
 
   /** Pembatas sederhana: maks 10 pendaftaran per IP per jam (tanpa super admin = tanpa persetujuan). */
@@ -29,7 +31,7 @@ export class GymApplicationsService {
     this.hits.set(ip, recent);
   }
 
-  /** Membuat cabang gym + akun admin-nya sekaligus; langsung tampil di aplikasi HP. */
+  /** Membuat cabang gym + akun admin-nya sekaligus (setelah email terverifikasi OTP); langsung tampil di aplikasi HP. */
   async register(dto: RegisterGymDto, files: Express.Multer.File[], ip: string) {
     const urls = await saveUploadedFiles(files);
     try {
@@ -42,6 +44,8 @@ export class GymApplicationsService {
       if (await this.prisma.gym.findUnique({ where: { name: gymName } })) {
         throw new ConflictException('Nama gym sudah dipakai, tambahkan nama cabang/lokasi');
       }
+      // Email wajib sudah diverifikasi lewat OTP sebelum akun dibuat.
+      await this.verification.assertVerified(email, dto.verificationToken);
 
       const passwordHash = await bcrypt.hash(dto.password, 10);
       const gym = await this.prisma.gym.create({
@@ -67,6 +71,7 @@ export class GymApplicationsService {
           birthDate: new Date(dto.birthDate),
         },
       });
+      await this.verification.consume(email); // bukti verifikasi sekali pakai
       const accessToken = await this.jwt.signAsync({ sub: user.id, role: 'ADMIN', gymId: gym.id });
       return { accessToken, user: toPublicUser(user), gym };
     } catch (e) {
