@@ -8,6 +8,7 @@ import '../../core/errors/error_message.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/formatters.dart';
 import '../authentication/session_controller.dart';
+import 'chat_history_screen.dart';
 import 'chatbot_service.dart';
 
 class _Msg {
@@ -19,12 +20,17 @@ class _Msg {
   final bool animate;
   final DateTime time;
 
+  /// Jawaban sudah selesai tampil (tombol Salin baru muncul setelah ini).
+  bool typed;
+
   _Msg(
     this.text, {
     required this.fromUser,
     this.isError = false,
     this.animate = false,
-  }) : time = DateTime.now();
+    DateTime? time,
+  })  : time = time ?? DateTime.now(),
+        typed = !animate;
 }
 
 class _Suggestion {
@@ -58,8 +64,14 @@ class _ChatbotScreenState extends State<ChatbotScreen>
   bool _waiting = false;
   bool _hasText = false;
 
-  /// Naik tiap "Percakapan baru" agar balasan lama tidak masuk ke obrolan baru.
+  /// Naik tiap "Percakapan baru" / buka riwayat agar balasan lama tidak masuk ke obrolan lain.
   int _session = 0;
+
+  /// Percakapan yang sedang terbuka (null = chat baru yang belum tersimpan).
+  String? _conversationId;
+  String _title = '';
+  bool _loadingConv = false;
+  final ValueNotifier<bool> _showDown = ValueNotifier(false);
 
   bool get _started => _messages.any((m) => m.fromUser);
 
@@ -74,7 +86,14 @@ class _ChatbotScreenState extends State<ChatbotScreen>
       final has = _input.text.trim().isNotEmpty;
       if (has != _hasText) setState(() => _hasText = has);
     });
+    _scroll.addListener(_onScroll);
     _messages.add(_greeting());
+  }
+
+  void _onScroll() {
+    if (!_scroll.hasClients) return;
+    final far = _scroll.position.maxScrollExtent - _scroll.offset > 260;
+    if (far != _showDown.value) _showDown.value = far;
   }
 
   _Msg _greeting() {
@@ -89,6 +108,7 @@ class _ChatbotScreenState extends State<ChatbotScreen>
   @override
   void dispose() {
     _pulse.dispose();
+    _showDown.dispose();
     _input.dispose();
     _scroll.dispose();
     super.dispose();
@@ -111,22 +131,87 @@ class _ChatbotScreenState extends State<ChatbotScreen>
     setState(() {
       _session++;
       _waiting = false;
+      _loadingConv = false;
+      _conversationId = null;
+      _title = '';
       _messages
         ..clear()
         ..add(_greeting());
     });
   }
 
+  void _jumpBottom() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scroll.hasClients) _scroll.jumpTo(_scroll.position.maxScrollExtent);
+    });
+  }
+
+  /// Buka layar riwayat; hasilnya: buka percakapan lama atau mulai chat baru.
+  Future<void> _openHistory() async {
+    FocusScope.of(context).unfocus();
+    final r = await Navigator.of(context).push<ChatHistoryResult>(
+      MaterialPageRoute(builder: (_) => ChatHistoryScreen(currentId: _conversationId)),
+    );
+    if (!mounted || r == null) return;
+    if (r.isNewChat) {
+      _reset();
+    } else {
+      await _openConversation(r.openId!);
+    }
+  }
+
+  /// Muat isi percakapan tersimpan lalu tampilkan; selanjutnya chat melanjutkan percakapan ini.
+  Future<void> _openConversation(String id) async {
+    if (id == _conversationId && _started && !_loadingConv) return; // sudah terbuka
+    final mySession = ++_session;
+    setState(() {
+      _loadingConv = true;
+      _waiting = false;
+      _conversationId = id;
+      _messages.clear();
+    });
+    try {
+      final d = await _service.conversation(id);
+      if (!mounted || mySession != _session) return;
+      setState(() {
+        _title = d.title;
+        _messages
+          ..clear()
+          ..addAll([for (final m in d.messages) _Msg(m.text, fromUser: m.fromUser, time: m.time)]);
+        _loadingConv = false;
+      });
+      _jumpBottom();
+    } catch (e) {
+      if (!mounted || mySession != _session) return;
+      setState(() {
+        _loadingConv = false;
+        _conversationId = null;
+        _title = '';
+        _messages
+          ..clear()
+          ..add(_greeting());
+      });
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(errorMessage(e)), behavior: SnackBarBehavior.floating));
+    }
+  }
+
+  bool _sameDay(DateTime a, DateTime b) => a.year == b.year && a.month == b.month && a.day == b.day;
+
+  String _dayLabel(DateTime d) {
+    final now = DateTime.now();
+    final days = DateTime(now.year, now.month, now.day).difference(DateTime(d.year, d.month, d.day)).inDays;
+    if (days <= 0) return 'Hari ini';
+    if (days == 1) return 'Kemarin';
+    const bulan = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    return '${d.day} ${bulan[d.month - 1]} ${d.year}';
+  }
+
   Future<void> _send([String? preset]) async {
     final text = (preset ?? _input.text).trim();
     if (text.isEmpty || _waiting) return;
     HapticFeedback.lightImpact();
-    // Riwayat dikirim sebagai konteks (tanpa sapaan awal dan pesan galat, maksimal 8 terakhir).
-    final history = [
-      for (final m in _messages.skip(1))
-        if (!m.isError) ChatTurn(fromUser: m.fromUser, text: m.text),
-    ];
-    final recent = history.length > 8 ? history.sublist(history.length - 8) : history;
     final mySession = _session;
     setState(() {
       _messages.add(_Msg(text, fromUser: true));
@@ -136,14 +221,25 @@ class _ChatbotScreenState extends State<ChatbotScreen>
     _toBottom();
     var failed = false;
     String reply;
+    ChatReply? answer;
     try {
-      reply = await _service.ask(text, history: recent);
+      // Konteks percakapan dibaca server dari riwayat; app cukup mengirim id percakapan.
+      answer = await _service.ask(text, conversationId: _conversationId);
+      reply = answer.reply;
     } catch (e) {
       failed = true;
       reply = errorMessage(e);
     }
     if (!mounted || mySession != _session) return;
     setState(() {
+      if (answer != null) {
+        _conversationId = answer.conversationId ?? _conversationId;
+        if (answer.title.isNotEmpty) _title = answer.title;
+      } else if (reply.contains('Percakapan tidak ditemukan')) {
+        // Percakapan sudah dihapus di tempat lain: "Coba lagi" akan memulai chat baru.
+        _conversationId = null;
+        _title = '';
+      }
       _messages.add(_Msg(reply, fromUser: false, isError: failed, animate: !failed));
       _waiting = false;
     });
@@ -191,23 +287,63 @@ class _ChatbotScreenState extends State<ChatbotScreen>
       body: Column(
         children: [
           Expanded(
-            child: ListView(
-              controller: _scroll,
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+            child: Stack(
               children: [
-                for (var i = 0; i < _messages.length; i++)
-                  _Enter(
-                    key: ObjectKey(_messages[i]),
-                    child: _messages[i].fromUser
-                        ? _userBubble(_messages[i])
-                        : _aiRow(_messages[i], i == _messages.length - 1),
+                ListView(
+                  controller: _scroll,
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+                  children: [
+                    if (_loadingConv)
+                      const _SkeletonChat()
+                    else ...[
+                      for (var i = 0; i < _messages.length; i++) ...[
+                        if (_started && (i == 0 || !_sameDay(_messages[i - 1].time, _messages[i].time)))
+                          _DayChip(label: _dayLabel(_messages[i].time)),
+                        _Enter(
+                          key: ObjectKey(_messages[i]),
+                          child: _messages[i].fromUser
+                              ? _userBubble(_messages[i])
+                              : _aiRow(_messages[i], i == _messages.length - 1),
+                        ),
+                      ],
+                      if (!_started) _suggestionGrid(),
+                      if (_waiting) const _Enter(child: _TypingRow()),
+                    ],
+                  ],
+                ),
+                Positioned(
+                  right: 16,
+                  bottom: 10,
+                  child: ValueListenableBuilder<bool>(
+                    valueListenable: _showDown,
+                    builder: (context, show, child) => IgnorePointer(
+                      ignoring: !show,
+                      child: AnimatedScale(
+                        scale: show ? 1 : 0,
+                        duration: const Duration(milliseconds: 180),
+                        curve: Curves.easeOutBack,
+                        child: child,
+                      ),
+                    ),
+                    child: Material(
+                      color: Colors.white,
+                      elevation: 3,
+                      shape: const CircleBorder(side: BorderSide(color: AppColors.line)),
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: _toBottom,
+                        child: const Padding(
+                          padding: EdgeInsets.all(10),
+                          child: Icon(Icons.keyboard_arrow_down_rounded),
+                        ),
+                      ),
+                    ),
                   ),
-                if (!_started) _suggestionGrid(),
-                if (_waiting) const _Enter(child: _TypingRow()),
+                ),
               ],
             ),
           ),
-          if (_started) _chipsRow(),
+          if (_started && !_loadingConv) _chipsRow(),
           _inputBar(),
         ],
       ),
@@ -251,7 +387,9 @@ class _ChatbotScreenState extends State<ChatbotScreen>
                       const SizedBox(width: 5),
                       Flexible(
                         child: Text(
-                        _waiting ? 'Sedang mengetik…' : 'Asisten kebugaran • Online',
+                        _waiting
+                            ? 'Sedang mengetik…'
+                            : (_title.isNotEmpty ? _title : 'Asisten kebugaran • Online'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -270,9 +408,14 @@ class _ChatbotScreenState extends State<ChatbotScreen>
       ),
       actions: [
         IconButton(
-          tooltip: 'Percakapan baru',
-          icon: const Icon(Icons.refresh_rounded),
-          onPressed: _started ? _reset : null,
+          tooltip: 'Riwayat chat',
+          icon: const Icon(Icons.history_rounded),
+          onPressed: _openHistory,
+        ),
+        IconButton(
+          tooltip: 'Chat baru',
+          icon: const Icon(Icons.add_comment_outlined),
+          onPressed: (_started || _conversationId != null) ? _reset : null,
         ),
         const SizedBox(width: 4),
       ],
@@ -384,10 +527,15 @@ class _ChatbotScreenState extends State<ChatbotScreen>
                             Flexible(child: Text(m.text, style: textStyle)),
                           ],
                         )
-                      else if (m.animate)
-                        _TypewriterText(text: m.text, style: textStyle)
                       else
-                        Text(m.text, style: textStyle),
+                        _AnswerText(
+                          text: m.text,
+                          style: textStyle,
+                          animate: m.animate,
+                          onDone: () {
+                            if (mounted) setState(() => m.typed = true);
+                          },
+                        ),
                       const SizedBox(height: 6),
                       Row(
                         mainAxisSize: MainAxisSize.min,
@@ -409,6 +557,29 @@ class _ChatbotScreenState extends State<ChatbotScreen>
                                         fontSize: 12,
                                         fontWeight: FontWeight.w700,
                                         color: Color(0xFFB3261E),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          if (!m.isError && m.typed)
+                            Padding(
+                              padding: const EdgeInsets.only(right: 14),
+                              child: InkWell(
+                                onTap: () => _copy(m.text),
+                                borderRadius: BorderRadius.circular(8),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(Icons.content_copy_rounded, size: 14, color: Colors.grey.shade600),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      'Salin',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                        color: Colors.grey.shade600,
                                       ),
                                     ),
                                   ],
@@ -547,6 +718,17 @@ class _ChatbotScreenState extends State<ChatbotScreen>
                   controller: _input,
                   minLines: 1,
                   maxLines: 4,
+                  maxLength: 1000,
+                  buildCounter: (context, {required currentLength, required isFocused, maxLength}) =>
+                      currentLength > 850
+                          ? Padding(
+                              padding: const EdgeInsets.only(right: 14),
+                              child: Text(
+                                '$currentLength/$maxLength',
+                                style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+                              ),
+                            )
+                          : null,
                   textInputAction: TextInputAction.send,
                   onSubmitted: (_) => _send(),
                   decoration: InputDecoration(
@@ -672,26 +854,73 @@ class _Enter extends StatelessWidget {
   }
 }
 
-/// Jawaban yang muncul huruf demi huruf. Tata letak sudah final sejak awal
-/// (bagian yang belum muncul transparan), jadi balon tidak bergeser. Ketuk untuk melewati.
-class _TypewriterText extends StatefulWidget {
-  final String text;
-  final TextStyle style;
-  const _TypewriterText({required this.text, required this.style});
-
-  @override
-  State<_TypewriterText> createState() => _TypewriterTextState();
+/// Satu blok teks jawaban: paragraf, subjudul, atau butir daftar.
+class _Block {
+  final String label; // '' = bukan butir; '•' atau '1.'
+  final String body;
+  final bool heading;
+  final double gapBefore;
+  const _Block(this.label, this.body, this.heading, this.gapBefore);
+  int get length => body.characters.length;
 }
 
-class _TypewriterTextState extends State<_TypewriterText> {
-  late final Characters _chars = widget.text.characters;
-  late final int _total = _chars.length;
+/// Jawaban dengan susunan rapi: butir dan daftar bernomor diberi indentasi gantung,
+/// baris pendek berakhiran ":" jadi subjudul. Bisa tampil huruf demi huruf (efek ketik);
+/// tata letak sudah final sejak awal (bagian yang belum muncul transparan), jadi tidak bergeser.
+/// Ketuk saat mengetik untuk melewati efek.
+class _AnswerText extends StatefulWidget {
+  final String text;
+  final TextStyle style;
+  final bool animate;
+  final VoidCallback? onDone;
+  const _AnswerText({
+    required this.text,
+    required this.style,
+    this.animate = false,
+    this.onDone,
+  });
+
+  @override
+  State<_AnswerText> createState() => _AnswerTextState();
+}
+
+class _AnswerTextState extends State<_AnswerText> {
+  static final _item = RegExp(r'^(•|[-*]|\d{1,2}[.)])\s+(.*)$');
+
+  late final List<_Block> _blocks = _parse(widget.text);
+  late final int _total = _blocks.fold<int>(0, (sum, b) => sum + b.length);
   int _shown = 0;
   Timer? _timer;
+
+  static List<_Block> _parse(String text) {
+    final blocks = <_Block>[];
+    var gap = 0.0;
+    for (final raw in text.split('\n')) {
+      final line = raw.trim();
+      if (line.isEmpty) {
+        gap = 10;
+        continue;
+      }
+      final m = _item.firstMatch(line);
+      final isList = m != null;
+      final label = isList ? (RegExp(r'^\d').hasMatch(m.group(1)!) ? m.group(1)! : '•') : '';
+      final body = isList ? m.group(2)! : line;
+      final heading = !isList && body.endsWith(':') && body.length <= 60;
+      final before = blocks.isEmpty ? 0.0 : (gap > 0 ? gap : (isList ? 5.0 : 6.0));
+      blocks.add(_Block(label, body, heading, before));
+      gap = 0;
+    }
+    if (blocks.isEmpty) blocks.add(_Block('', text, false, 0));
+    return blocks;
+  }
 
   @override
   void initState() {
     super.initState();
+    if (!widget.animate || _total == 0) {
+      _shown = _total;
+      return;
+    }
     final step = (_total / 200).ceil().clamp(2, 14).toInt();
     _timer = Timer.periodic(const Duration(milliseconds: 16), (t) {
       if (!mounted) {
@@ -699,7 +928,10 @@ class _TypewriterTextState extends State<_TypewriterText> {
         return;
       }
       setState(() => _shown = math.min(_total, _shown + step));
-      if (_shown >= _total) t.cancel();
+      if (_shown >= _total) {
+        t.cancel();
+        widget.onDone?.call();
+      }
     });
   }
 
@@ -712,28 +944,138 @@ class _TypewriterTextState extends State<_TypewriterText> {
   void _skip() {
     _timer?.cancel();
     setState(() => _shown = _total);
+    widget.onDone?.call();
   }
 
   @override
   Widget build(BuildContext context) {
     final done = _shown >= _total;
+    var offset = 0;
+    final children = <Widget>[];
+    for (final b in _blocks) {
+      final revealed = (_shown - offset).clamp(0, b.length).toInt();
+      offset += b.length;
+      children.add(Padding(padding: EdgeInsets.only(top: b.gapBefore), child: _block(b, revealed, done)));
+    }
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
       onTap: done ? null : _skip,
-      child: done
-          ? Text(widget.text, style: widget.style)
-          : Text.rich(
-              TextSpan(
-                style: widget.style,
-                children: [
-                  TextSpan(text: _chars.take(_shown).toString()),
-                  TextSpan(
-                    text: _chars.skip(_shown).toString(),
-                    style: const TextStyle(color: Colors.transparent),
-                  ),
-                ],
-              ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: children,
+      ),
+    );
+  }
+
+  Widget _block(_Block b, int revealed, bool done) {
+    final base = b.heading ? widget.style.copyWith(fontWeight: FontWeight.w800) : widget.style;
+    final chars = b.body.characters;
+    final text = done || revealed >= b.length
+        ? Text(b.body, style: base)
+        : Text.rich(
+            TextSpan(
+              style: base,
+              children: [
+                TextSpan(text: chars.take(revealed).toString()),
+                TextSpan(
+                  text: chars.skip(revealed).toString(),
+                  style: const TextStyle(color: Colors.transparent),
+                ),
+              ],
             ),
+          );
+    if (b.label.isEmpty) return text;
+    final hidden = !done && revealed == 0;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: b.label == '•' ? 16 : 26,
+          child: Text(
+            b.label,
+            style: base.copyWith(
+              fontWeight: FontWeight.w800,
+              color: hidden ? Colors.transparent : null,
+            ),
+          ),
+        ),
+        Expanded(child: text),
+      ],
+    );
+  }
+}
+
+/// Penanda tanggal di antara pesan ("Hari ini", "Kemarin", "17 Des 2026").
+class _DayChip extends StatelessWidget {
+  final String label;
+  const _DayChip({required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          decoration: BoxDecoration(
+            color: const Color(0xFFEDEDEA),
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Colors.grey.shade700),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Kerangka balon chat berdenyut saat percakapan lama sedang dimuat.
+class _SkeletonChat extends StatefulWidget {
+  const _SkeletonChat();
+
+  @override
+  State<_SkeletonChat> createState() => _SkeletonChatState();
+}
+
+class _SkeletonChatState extends State<_SkeletonChat> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1000),
+  )..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _c,
+      builder: (context, _) {
+        final tone = Color.lerp(const Color(0xFFE9E9E6), const Color(0xFFF4F4F2), _c.value)!;
+        Widget bubble(double w, double h, bool right) => Align(
+          alignment: right ? Alignment.centerRight : Alignment.centerLeft,
+          child: Container(
+            width: w,
+            height: h,
+            margin: const EdgeInsets.symmetric(vertical: 6),
+            decoration: BoxDecoration(color: tone, borderRadius: BorderRadius.circular(20)),
+          ),
+        );
+        return Column(
+          children: [
+            bubble(200, 46, true),
+            bubble(290, 120, false),
+            bubble(170, 44, true),
+            bubble(260, 90, false),
+          ],
+        );
+      },
     );
   }
 }

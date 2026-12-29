@@ -1,5 +1,6 @@
 import {
   BadGatewayException,
+  NotFoundException,
   HttpException,
   HttpStatus,
   Injectable,
@@ -8,6 +9,22 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma/prisma.service';
 import { ChatTurnDto } from './dto/chat.dto';
+
+const MAX_CONVERSATIONS = 100; // percakapan tersimpan per pengguna (yang terlama dihapus)
+const LIST_LIMIT = 100;
+const MESSAGES_LIMIT = 300;
+const PREVIEW_CHARS = 90;
+
+/** Judul percakapan dari pertanyaan pertama: rapikan spasi, potong di batas kata. */
+export function makeTitle(message: string): string {
+  const t = message.replace(/\s+/g, ' ').trim();
+  if (!t) return 'Percakapan baru';
+  const cap = t.charAt(0).toUpperCase() + t.slice(1);
+  if (cap.length <= 48) return cap;
+  const cut = cap.slice(0, 48);
+  const sp = cut.lastIndexOf(' ');
+  return `${(sp > 24 ? cut.slice(0, sp) : cut).replace(/[\s,.;:!?-]+$/, '')}…`;
+}
 
 /** Batas pesan per pengguna agar kuota API tidak habis (best-effort, per instance server). */
 const LIMIT_COUNT = 20;
@@ -112,11 +129,32 @@ export class ChatbotService {
     }
   }
 
-  async ask(userId: string, message: string, history: ChatTurnDto[] = []) {
+  /**
+   * Tanya jawab. Bila [conversationId] diisi, percakapan dilanjutkan (konteks dibaca dari
+   * riwayat di server); bila kosong, dibuat percakapan baru. Pesan baru disimpan hanya
+   * setelah jawaban berhasil, jadi percakapan kosong tidak pernah tersimpan.
+   */
+  async ask(userId: string, message: string, conversationId?: string, legacyHistory: ChatTurnDto[] = []) {
     if (!this.baseUrl || !this.apiKey || !this.model) {
       throw new ServiceUnavailableException('Chatbot belum dikonfigurasi. Hubungi admin.');
     }
     this.checkLimit(userId);
+
+    let history: { role: string; content: string }[] = legacyHistory;
+    if (conversationId) {
+      const conv = await this.prisma.chatConversation.findFirst({
+        where: { id: conversationId, userId },
+        select: { id: true },
+      });
+      if (!conv) throw new NotFoundException('Percakapan tidak ditemukan');
+      const recent = await this.prisma.chatMessage.findMany({
+        where: { conversationId },
+        orderBy: { createdAt: 'desc' },
+        take: HISTORY_TURNS,
+        select: { role: true, content: true },
+      });
+      history = recent.reverse();
+    }
 
     const context = await this.userContext(userId);
     const messages = [
@@ -130,7 +168,100 @@ export class ChatbotService {
     if (!reply) {
       throw new BadGatewayException('Asisten tidak memberi jawaban. Coba ulangi pertanyaanmu.');
     }
-    return { reply };
+
+    // Simpan pertanyaan + jawaban (waktu dibedakan 1 ms agar urutannya pasti).
+    const t0 = new Date();
+    const t1 = new Date(t0.getTime() + 1);
+    const pair = [
+      { role: 'user', content: message, createdAt: t0 },
+      { role: 'assistant', content: reply, createdAt: t1 },
+    ];
+    let id = conversationId ?? '';
+    let title = '';
+    try {
+      if (conversationId) {
+        await this.prisma.$transaction([
+          this.prisma.chatMessage.createMany({ data: pair.map((m) => ({ ...m, conversationId })) }),
+          this.prisma.chatConversation.update({ where: { id: conversationId }, data: { updatedAt: t1 } }),
+        ]);
+        const conv = await this.prisma.chatConversation.findUnique({ where: { id: conversationId }, select: { title: true } });
+        title = conv?.title ?? '';
+      } else {
+        const created = await this.prisma.chatConversation.create({
+          data: { userId, title: makeTitle(message), updatedAt: t1, messages: { create: pair } },
+          select: { id: true, title: true },
+        });
+        id = created.id;
+        title = created.title;
+        void this.trimOld(userId);
+      }
+    } catch (e) {
+      // Riwayat gagal tersimpan tidak boleh menggagalkan jawaban yang sudah ada.
+      this.log.error(`Gagal menyimpan riwayat chat: ${(e as Error).message}`);
+    }
+    return { reply, conversationId: id || null, title };
+  }
+
+  /** Hapus percakapan paling lama bila melebihi batas. */
+  private async trimOld(userId: string) {
+    try {
+      const old = await this.prisma.chatConversation.findMany({
+        where: { userId },
+        orderBy: { updatedAt: 'desc' },
+        skip: MAX_CONVERSATIONS,
+        select: { id: true },
+      });
+      if (old.length) {
+        await this.prisma.chatConversation.deleteMany({ where: { id: { in: old.map((o) => o.id) } } });
+      }
+    } catch (e) {
+      this.log.warn(`Pembersihan riwayat lama gagal: ${(e as Error).message}`);
+    }
+  }
+
+  /** Daftar percakapan milik pengguna (terbaru dulu), lengkap dengan cuplikan pesan terakhir. */
+  async listConversations(userId: string) {
+    const rows = await this.prisma.chatConversation.findMany({
+      where: { userId },
+      orderBy: { updatedAt: 'desc' },
+      take: LIST_LIMIT,
+      include: { messages: { orderBy: { createdAt: 'desc' }, take: 1, select: { role: true, content: true } } },
+    });
+    return rows.map((c) => {
+      const last = c.messages[0];
+      const text = (last?.content ?? '').replace(/\s+/g, ' ').trim();
+      return {
+        id: c.id,
+        title: c.title,
+        updatedAt: c.updatedAt,
+        lastRole: last?.role ?? 'assistant',
+        preview: text.length > PREVIEW_CHARS ? `${text.slice(0, PREVIEW_CHARS)}…` : text,
+      };
+    });
+  }
+
+  /** Isi satu percakapan (urut dari yang terlama). */
+  async getConversation(userId: string, id: string) {
+    const conv = await this.prisma.chatConversation.findFirst({ where: { id, userId } });
+    if (!conv) throw new NotFoundException('Percakapan tidak ditemukan');
+    const recent = await this.prisma.chatMessage.findMany({
+      where: { conversationId: id },
+      orderBy: { createdAt: 'desc' },
+      take: MESSAGES_LIMIT,
+      select: { id: true, role: true, content: true, createdAt: true },
+    });
+    return { id: conv.id, title: conv.title, messages: recent.reverse() };
+  }
+
+  async deleteConversation(userId: string, id: string) {
+    const r = await this.prisma.chatConversation.deleteMany({ where: { id, userId } });
+    if (!r.count) throw new NotFoundException('Percakapan tidak ditemukan');
+    return { ok: true };
+  }
+
+  async clearConversations(userId: string) {
+    const r = await this.prisma.chatConversation.deleteMany({ where: { userId } });
+    return { ok: true, deleted: r.count };
   }
 
   /**

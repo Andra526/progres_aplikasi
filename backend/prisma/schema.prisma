@@ -41,6 +41,7 @@ model User {
   workoutItems   WorkoutPlanItem[] @relation("ClientWorkouts")
   workoutLogs    WorkoutLog[]
   sessionPackages SessionPackage[] @relation("ClientPackages")
+  chatConversations ChatConversation[]
 
   @@index([managedGymId])
 }
@@ -56,6 +57,32 @@ model PasswordReset {
   sentCount   Int       @default(1)
   windowStart DateTime  @default(now())
   sentAt      DateTime  @default(now())
+}
+
+// Riwayat chat GymFit AI: satu percakapan berisi banyak pesan (user/assistant).
+model ChatConversation {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  user     User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages ChatMessage[]
+
+  @@index([userId, updatedAt])
+}
+
+model ChatMessage {
+  id             String   @id @default(cuid())
+  conversationId String
+  role           String // user | assistant
+  content        String
+  createdAt      DateTime @default(now())
+
+  conversation ChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
 }
 
 // Verifikasi email saat daftar gym via website (OTP 6 digit): hanya hash yang disimpan,
