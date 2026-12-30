@@ -1,43 +1,59 @@
 import 'package:flutter/material.dart';
 
+import 'mascot.dart';
+
+/// Tampilan "belum ada isi": maskot + judul + keterangan.
+/// [icon] dipertahankan agar pemanggil lama tetap valid; dipakai hanya bila ruang sangat sempit.
 class EmptyState extends StatelessWidget {
   final IconData icon;
   final String title;
   final String? subtitle;
+  final MascotPose pose;
 
   const EmptyState({
     super.key,
     required this.title,
     this.icon = Icons.inbox_outlined,
     this.subtitle,
+    this.pose = MascotPose.latihan,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 48, color: Colors.grey.shade400),
-            const SizedBox(height: 12),
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+    return LayoutBuilder(
+      builder: (context, c) {
+        final bounded = c.hasBoundedHeight;
+        final tight = bounded && c.maxHeight < 230;
+        final mascotHeight = tight ? 0.0 : (bounded && c.maxHeight < 420 ? 96.0 : 150.0);
+        return Center(
+          child: Padding(
+            padding: EdgeInsets.all(tight ? 16 : 28),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (mascotHeight > 0)
+                  Mascot(pose: pose, height: mascotHeight, bob: true)
+                else
+                  Icon(icon, size: 40, color: Colors.grey.shade400),
+                SizedBox(height: mascotHeight > 0 ? 14 : 10),
+                Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+                ),
+                if (subtitle != null) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    subtitle!,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.grey.shade600, fontSize: 12.5, height: 1.4),
+                  ),
+                ],
+              ],
             ),
-            if (subtitle != null) ...[
-              const SizedBox(height: 4),
-              Text(
-                subtitle!,
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.grey, fontSize: 13),
-              ),
-            ],
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 }

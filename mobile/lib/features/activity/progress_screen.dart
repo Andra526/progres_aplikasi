@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/errors/error_message.dart';
+import '../../shared/widgets/mascot.dart';
 import '../../shared/widgets/app_error_view.dart';
 import '../../shared/widgets/app_loading.dart';
 import '../../shared/widgets/empty_state.dart';
@@ -149,6 +150,13 @@ class _ProgressScreenState extends State<ProgressScreen> {
               _stat('Total gerakan', log.stats.totalWorkouts, Icons.fitness_center),
             ],
           ),
+          if (log.items.isNotEmpty) ...[
+            const SizedBox(height: 20),
+            const MascotTip(
+              pose: MascotPose.latihan,
+              message: 'Sedikit demi sedikit, lama-lama jadi bukit otot! Terus catat progresmu ya.',
+            ),
+          ],
           const SizedBox(height: 24),
           const Text('Riwayat', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
           const SizedBox(height: 8),

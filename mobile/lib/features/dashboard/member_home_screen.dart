@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/errors/error_message.dart';
 import '../../core/theme/app_colors.dart';
+import '../../shared/widgets/mascot.dart';
 import '../../core/utils/formatters.dart';
 import '../../shared/widgets/fx.dart';
 import '../../shared/widgets/app_error_view.dart';
@@ -209,6 +210,12 @@ class _MemberHomeScreenState extends State<MemberHomeScreen> {
       _menuTiles(),
       const SizedBox(height: 12),
       _extraTiles(),
+      const SizedBox(height: 16),
+      MascotTip(
+        pose: MascotPose.flex,
+        title: 'Semangat, ${firstName(session.user?.name ?? '').isEmpty ? 'sobat' : firstName(session.user?.name ?? '')}!',
+        message: MascotTips.today(),
+      ),
       const SizedBox(height: 16),
       if (!hasMembership) ...[_quotaBox(), const SizedBox(height: 16)],
       _activityBox(),

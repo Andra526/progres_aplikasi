@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/errors/error_message.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/formatters.dart';
+import '../../shared/widgets/mascot.dart';
 import '../activity/activity.dart';
 import '../gym_selection/gym.dart';
 import 'membership_repository.dart';
@@ -419,22 +420,22 @@ class _PaymentDialogState extends State<_PaymentDialog>
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const SizedBox(height: 6),
-        Container(
-          width: 68,
-          height: 68,
-          decoration: const BoxDecoration(
-            color: AppColors.lime,
-            shape: BoxShape.circle,
-          ),
-          alignment: Alignment.center,
-          child: const SizedBox(
-            width: 28,
-            height: 28,
-            child: CircularProgressIndicator(strokeWidth: 3, color: Colors.black),
+        const SizedBox(height: 2),
+        // Sambil menunggu, maskot minum dulu.
+        const Mascot(pose: MascotPose.minum, height: 104, bob: true),
+        const SizedBox(height: 10),
+        SizedBox(
+          width: 84,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: const LinearProgressIndicator(
+              minHeight: 4,
+              color: AppColors.lime,
+              backgroundColor: AppColors.limeSoft,
+            ),
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 14),
         const Text(
           'Menunggu Pembayaran',
           style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),

@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import '../../core/config/app_config.dart';
 import '../../core/router/app_router.dart';
 import '../../core/theme/app_colors.dart';
+import '../../shared/widgets/mascot.dart';
 import '../authentication/auth_repository.dart';
 import '../gym_selection/gym_repository.dart';
 
@@ -127,6 +128,7 @@ class _SplashScreenState extends State<SplashScreen>
           fit: StackFit.expand,
           children: [
             const CustomPaint(painter: _CornerPainter()),
+            Positioned(left: 0, right: 0, bottom: 0, child: _mascotPeek(MediaQuery.sizeOf(context))),
             SafeArea(
               child: Center(
                 child: SingleChildScrollView(
@@ -240,6 +242,47 @@ class _SplashScreenState extends State<SplashScreen>
   }
 
   /// Bar progres berbingkai + teks "Menyiapkan aplikasi...".
+  /// Maskot mengintip dari bawah. Hanya tampil bila layar cukup tinggi agar tidak menabrak bar loading.
+  Widget _mascotPeek(Size size) {
+    final room = size.height - 560;
+    if (room < 90) return const SizedBox.shrink();
+    final h = math.min(room * 0.85, 150.0);
+    return AnimatedBuilder(
+      animation: _intro,
+      builder: (context, _) {
+        final v = _seg(0.7, 0.96, Curves.easeOutBack);
+        return IgnorePointer(
+          child: Opacity(
+            opacity: v.clamp(0.0, 1.0),
+            child: Transform.translate(
+              offset: Offset(0, (1 - v) * 46),
+              child: SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      Container(
+                        width: h * 1.15,
+                        height: h * 1.15,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: AppColors.lime.withValues(alpha: 0.10),
+                        ),
+                      ),
+                      Mascot(pose: MascotPose.flex, height: h, popIn: false),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   Widget _bottom(double barWidth) {
     final v = _seg(0.76, 0.92);
     return Opacity(

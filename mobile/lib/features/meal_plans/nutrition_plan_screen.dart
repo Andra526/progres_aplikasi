@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../shared/widgets/mascot.dart';
 
 import '../../shared/widgets/async_builder.dart';
 import '../../shared/widgets/empty_state.dart';
@@ -70,6 +71,11 @@ class NutritionPlanScreen extends StatelessWidget {
                         style: const TextStyle(color: Colors.grey, fontSize: 12),
                       ),
                     ),
+                  const SizedBox(height: 18),
+                  const MascotTip(
+                    pose: MascotPose.minum,
+                    message: 'Jangan lupa minum air putih di sela waktu makan ya. Tubuh yang terhidrasi lebih bertenaga!',
+                  ),
                 ],
               ],
             ),

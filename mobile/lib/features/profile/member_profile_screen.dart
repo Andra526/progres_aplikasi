@@ -3,6 +3,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../core/errors/error_message.dart';
 import '../../core/theme/app_colors.dart';
+import '../../shared/widgets/mascot.dart';
 import '../../shared/widgets/fx.dart';
 import '../../shared/widgets/sakuga.dart';
 import '../../shared/widgets/user_avatar.dart';
@@ -107,6 +108,12 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  const SizedBox(height: 16),
+                  const MascotTip(
+                    pose: MascotPose.flex,
+                    title: 'Profil kamu',
+                    message: 'Lengkapi datamu supaya PT dan GymFit AI bisa memberi saran yang lebih pas.',
+                  ),
                   const SakugaSection('Pengaturan Akun'),
                   SakugaEntrance(
                     child: SakugaTile(

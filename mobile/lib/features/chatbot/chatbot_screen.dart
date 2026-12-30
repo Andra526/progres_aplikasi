@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import '../../core/errors/error_message.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/formatters.dart';
+import '../../shared/widgets/mascot.dart';
 import '../authentication/session_controller.dart';
 import 'chat_history_screen.dart';
 import 'chatbot_service.dart';
@@ -296,6 +297,7 @@ class _ChatbotScreenState extends State<ChatbotScreen>
                     if (_loadingConv)
                       const _SkeletonChat()
                     else ...[
+                      if (!_started) _heroMascot(),
                       for (var i = 0; i < _messages.length; i++) ...[
                         if (_started && (i == 0 || !_sameDay(_messages[i - 1].time, _messages[i].time)))
                           _DayChip(label: _dayLabel(_messages[i].time)),
@@ -306,7 +308,7 @@ class _ChatbotScreenState extends State<ChatbotScreen>
                               : _aiRow(_messages[i], i == _messages.length - 1),
                         ),
                       ],
-                      if (!_started) _suggestionGrid(),
+                      if (!_started) _suggestionList(),
                       if (_waiting) const _Enter(child: _TypingRow()),
                     ],
                   ],
@@ -603,75 +605,51 @@ class _ChatbotScreenState extends State<ChatbotScreen>
     );
   }
 
-  /// Kartu saran pertanyaan, tampil di awal percakapan dengan efek muncul bergantian.
-  Widget _suggestionGrid() {
-    final w = (MediaQuery.of(context).size.width - 32 - 10) / 2;
+  /// Maskot besar di awal percakapan (di atas sapaan).
+  Widget _heroMascot() {
+    return _Enter(
+      child: Padding(
+        padding: const EdgeInsets.only(top: 14, bottom: 18),
+        child: Center(child: Mascot(pose: MascotPose.latihan, height: 150, bob: true)),
+      ),
+    );
+  }
+
+  /// Saran pertanyaan sebagai chip bertumpuk di bawah sapaan, muncul bergantian.
+  Widget _suggestionList() {
     return Padding(
-      padding: const EdgeInsets.only(top: 14),
+      padding: const EdgeInsets.only(left: 36, top: 2),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Padding(
-            padding: EdgeInsets.only(left: 4, bottom: 10),
-            child: Text(
-              'Coba tanyakan',
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Colors.black54),
+          for (var i = 0; i < _suggestions.length; i++)
+            _Enter(
+              duration: Duration(milliseconds: 340 + i * 110),
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 9),
+                child: _suggestionChip(_suggestions[i]),
+              ),
             ),
-          ),
-          Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            children: [
-              for (var i = 0; i < _suggestions.length; i++)
-                _Enter(
-                  duration: Duration(milliseconds: 360 + i * 110),
-                  child: SizedBox(
-                    width: w,
-                    child: _suggestionCard(_suggestions[i]),
-                  ),
-                ),
-            ],
-          ),
         ],
       ),
     );
   }
 
-  Widget _suggestionCard(_Suggestion s) {
+  Widget _suggestionChip(_Suggestion s) {
     return Material(
       color: Colors.white,
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(14),
       child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: () => _send(s.label),
+        borderRadius: BorderRadius.circular(14),
+        onTap: _waiting ? null : () => _send(s.label),
         child: Container(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(14),
             border: Border.all(color: AppColors.line),
-            boxShadow: softShadow(0.04),
+            boxShadow: softShadow(0.03),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: AppColors.limeSoft,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(s.icon, size: 19, color: Colors.black87),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                s.label,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, height: 1.3),
-              ),
-            ],
-          ),
+          child: Text(s.label, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500)),
         ),
       ),
     );
@@ -686,7 +664,6 @@ class _ChatbotScreenState extends State<ChatbotScreen>
         itemCount: _suggestions.length,
         separatorBuilder: (_, _) => const SizedBox(width: 8),
         itemBuilder: (_, i) => ActionChip(
-          avatar: Icon(_suggestions[i].icon, size: 16, color: Colors.black87),
           label: Text(_suggestions[i].label, style: const TextStyle(fontSize: 13)),
           backgroundColor: Colors.white,
           side: const BorderSide(color: AppColors.line),
@@ -780,50 +757,15 @@ class _ChatbotScreenState extends State<ChatbotScreen>
 
 // ------------------------------------------------------------------- komponen
 
-/// Avatar GymFit AI: lingkaran hitam + percik lime. Bila [pulse] diberikan,
-/// ada cincin lime yang membesar dan memudar.
+/// Avatar GymFit AI: wajah maskot rubah dalam lingkaran. Bila [pulse] diberikan,
+/// ada cincin lime yang membesar dan memudar di belakangnya.
 class _AiAvatar extends StatelessWidget {
   final double size;
   final Animation<double>? pulse;
   const _AiAvatar({required this.size, this.pulse});
 
   @override
-  Widget build(BuildContext context) {
-    final core = Container(
-      width: size,
-      height: size,
-      decoration: const BoxDecoration(color: Colors.black, shape: BoxShape.circle),
-      child: Icon(Icons.auto_awesome, color: AppColors.lime, size: size * 0.5),
-    );
-    final p = pulse;
-    if (p == null) return core;
-    return SizedBox(
-      width: size,
-      height: size,
-      child: AnimatedBuilder(
-        animation: p,
-        builder: (context, child) {
-          final ring = size * (1 + 0.45 * p.value);
-          return Stack(
-            alignment: Alignment.center,
-            clipBehavior: Clip.none,
-            children: [
-              Container(
-                width: ring,
-                height: ring,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: AppColors.lime.withValues(alpha: 0.4 * (1 - p.value)),
-                ),
-              ),
-              child!,
-            ],
-          );
-        },
-        child: core,
-      ),
-    );
-  }
+  Widget build(BuildContext context) => MascotAvatar(size: size, pulse: pulse);
 }
 
 /// Efek muncul: memudar masuk + naik sedikit + membesar halus.

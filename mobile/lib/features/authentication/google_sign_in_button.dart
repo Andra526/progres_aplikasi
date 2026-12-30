@@ -104,11 +104,11 @@ class _GoogleSignInButtonState extends State<GoogleSignInButton> {
     return Pressable(
       onTap: _busy ? null : _signIn,
       child: Container(
-        height: 54,
+        height: 56,
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(30),
           border: Border.all(color: const Color(0xFFDADCE0), width: 1.4),
         ),
         child: _busy

@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import '../../shared/widgets/mascot.dart';
 
 import '../../core/errors/error_message.dart';
 import '../../core/theme/app_colors.dart';
@@ -170,6 +171,12 @@ class _ExercisesScreenState extends State<ExercisesScreen> {
               textAlign: TextAlign.center,
               style: const TextStyle(color: Colors.grey, fontSize: 12),
             ),
+          const SizedBox(height: 18),
+          const MascotTip(
+            pose: MascotPose.flex,
+            title: 'Kamu pasti bisa!',
+            message: 'Selesaikan gerakan satu per satu. Cincin di atas penuh, tandanya kamu hebat hari ini.',
+          ),
         ],
       ),
     );

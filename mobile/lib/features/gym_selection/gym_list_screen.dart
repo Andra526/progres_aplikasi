@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import '../../shared/widgets/mascot.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../shared/widgets/async_builder.dart';
@@ -53,11 +54,19 @@ class _GymListScreenState extends State<GymListScreen> {
                   },
                   child: ListView.builder(
                     padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
-                    itemCount: gyms.length,
-                    itemBuilder: (context, i) => SakugaEntrance(
-                      index: math.min(i, 4),
-                      child: _GymCard(gym: gyms[i]),
-                    ),
+                    itemCount: gyms.length + 1,
+                    itemBuilder: (context, i) => i == gyms.length
+                        ? const Padding(
+                            padding: EdgeInsets.only(top: 8),
+                            child: MascotTip(
+                              pose: MascotPose.minum,
+                              message: 'Pilih cabang yang paling dekat dari rumah atau kantor, biar makin rajin ke gym!',
+                            ),
+                          )
+                        : SakugaEntrance(
+                            index: math.min(i, 4),
+                            child: _GymCard(gym: gyms[i]),
+                          ),
                   ),
                 );
               },
