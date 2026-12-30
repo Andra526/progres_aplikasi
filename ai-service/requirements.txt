@@ -1,9 +1,11 @@
-# Layanan AI deteksi gerakan (YOLO11-Pose + LSTM)
-# Python 3.10 - 3.13 disarankan. Unduhan awal besar (TensorFlow + PyTorch).
+# Layanan AI deteksi gerakan (YOLO11-Pose + LSTM), versi CPU
+--extra-index-url https://download.pytorch.org/whl/cpu
 fastapi
 uvicorn[standard]
 python-multipart
-numpy
+numpy<2.4
 opencv-python-headless
-ultralytics>=8.3
-tensorflow>=2.20
+ultralytics-opencv-headless>=8.3
+torch
+torchvision
+tensorflow-cpu>=2.20
