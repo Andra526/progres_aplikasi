@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -105,8 +104,6 @@ class _LoginScreenState extends State<LoginScreen> {
       Navigator.pushReplacementNamed(context, AppRouter.homeFor(user.role));
     } catch (e) {
       if (!mounted) return;
-      // Kosongkan password agar bisa langsung diketik ulang.
-      _password.clear();
       setState(() {
         _loading = false;
         _error = errorMessage(e);
@@ -153,10 +150,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     FadeSlideIn(index: 3, child: _fields()),
                     const SizedBox(height: 6),
                     FadeSlideIn(index: 4, child: _rememberRow()),
-                    if (_error != null) ...[
-                      const SizedBox(height: 8),
-                      _errorBox(),
-                    ],
+                    if (_error != null) ...[const SizedBox(height: 8), _errorBox()],
                     const SizedBox(height: 16),
                     FadeSlideIn(index: 5, child: _loginButton()),
                     const SizedBox(height: 18),
@@ -164,9 +158,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     const SizedBox(height: 18),
                     FadeSlideIn(
                       index: 7,
-                      child: GoogleSignInButton(
-                        onError: (m) => setState(() => _error = m),
-                      ),
+                      child: GoogleSignInButton(onError: (m) => setState(() => _error = m)),
                     ),
                     const SizedBox(height: 22),
                     FadeSlideIn(index: 8, child: _registerRow()),
@@ -186,37 +178,21 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget _brand() {
     return Column(
       children: [
-        const SizedBox(
-          width: 46,
-          height: 30,
-          child: CustomPaint(painter: _DumbbellPainter()),
-        ),
+        const SizedBox(width: 46, height: 30, child: CustomPaint(painter: _DumbbellPainter())),
         const SizedBox(height: 4),
         RichText(
           text: const TextSpan(
-            style: TextStyle(
-              fontSize: 38,
-              fontWeight: FontWeight.w900,
-              letterSpacing: -1.2,
-              color: _navy,
-            ),
+            style: TextStyle(fontSize: 38, fontWeight: FontWeight.w900, letterSpacing: -1.2, color: _navy),
             children: [
               TextSpan(text: 'Gym'),
-              TextSpan(
-                text: 'Fit',
-                style: TextStyle(color: _brandLime),
-              ),
+              TextSpan(text: 'Fit', style: TextStyle(color: _brandLime)),
             ],
           ),
         ),
         const SizedBox(height: 2),
         Text(
           'Train Smarter, Live Healthier',
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w500,
-            color: Colors.grey.shade600,
-          ),
+          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Colors.grey.shade600),
         ),
       ],
     );
@@ -235,11 +211,7 @@ class _LoginScreenState extends State<LoginScreen> {
             Mascot(pose: MascotPose.minum, height: h, bob: true),
             const Align(
               alignment: Alignment(-0.34, -0.9),
-              child: SizedBox(
-                width: 30,
-                height: 24,
-                child: CustomPaint(painter: _SparkPainter()),
-              ),
+              child: SizedBox(width: 30, height: 24, child: CustomPaint(painter: _SparkPainter())),
             ),
           ],
         ),
@@ -251,14 +223,7 @@ class _LoginScreenState extends State<LoginScreen> {
     return const Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Masuk',
-          style: TextStyle(
-            fontSize: 30,
-            fontWeight: FontWeight.w900,
-            color: Colors.black,
-          ),
-        ),
+        Text('Masuk', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w900, color: Colors.black)),
         SizedBox(height: 2),
         Text(
           'Gunakan email atau No. HP akunmu.',
@@ -289,13 +254,9 @@ class _LoginScreenState extends State<LoginScreen> {
           autofill: const [AutofillHints.password],
           onSubmit: _loading ? null : _submit,
           suffix: IconButton(
-            tooltip: _hidePassword
-                ? 'Tampilkan password'
-                : 'Sembunyikan password',
+            tooltip: _hidePassword ? 'Tampilkan password' : 'Sembunyikan password',
             icon: Icon(
-              _hidePassword
-                  ? Icons.visibility_off_outlined
-                  : Icons.visibility_outlined,
+              _hidePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
               color: Colors.grey.shade600,
               size: 21,
             ),
@@ -322,8 +283,7 @@ class _LoginScreenState extends State<LoginScreen> {
       keyboardType: type,
       textInputAction: action,
       obscureText: obscure,
-      // Di web, autofill browser diduga membuat teks tidak bisa dihapus.
-      autofillHints: kIsWeb ? null : autofill,
+      autofillHints: autofill,
       onSubmitted: onSubmit == null ? null : (_) => onSubmit(),
       style: const TextStyle(fontSize: 15),
       decoration: InputDecoration(
@@ -364,24 +324,14 @@ class _LoginScreenState extends State<LoginScreen> {
                   decoration: BoxDecoration(
                     color: _remember ? Colors.black : Colors.white,
                     borderRadius: BorderRadius.circular(6),
-                    border: Border.all(
-                      color: _remember ? Colors.black : Colors.black45,
-                      width: 1.6,
-                    ),
+                    border: Border.all(color: _remember ? Colors.black : Colors.black45, width: 1.6),
                   ),
                   child: _remember
-                      ? const Icon(
-                          Icons.check_rounded,
-                          size: 15,
-                          color: AppColors.lime,
-                        )
+                      ? const Icon(Icons.check_rounded, size: 15, color: AppColors.lime)
                       : null,
                 ),
                 const SizedBox(width: 8),
-                const Text(
-                  'Ingat saya',
-                  style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500),
-                ),
+                const Text('Ingat saya', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500)),
               ],
             ),
           ),
@@ -394,11 +344,7 @@ class _LoginScreenState extends State<LoginScreen> {
             padding: EdgeInsets.symmetric(vertical: 10, horizontal: 2),
             child: Text(
               'Lupa Password?',
-              style: TextStyle(
-                color: _linkPurple,
-                fontSize: 13.5,
-                fontWeight: FontWeight.w700,
-              ),
+              style: TextStyle(color: _linkPurple, fontSize: 13.5, fontWeight: FontWeight.w700),
             ),
           ),
         ),
@@ -416,17 +362,10 @@ class _LoginScreenState extends State<LoginScreen> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(
-            Icons.error_outline_rounded,
-            color: Colors.redAccent,
-            size: 18,
-          ),
+          const Icon(Icons.error_outline_rounded, color: Colors.redAccent, size: 18),
           const SizedBox(width: 8),
           Expanded(
-            child: Text(
-              _error!,
-              style: const TextStyle(color: Colors.redAccent, fontSize: 12.5),
-            ),
+            child: Text(_error!, style: const TextStyle(color: Colors.redAccent, fontSize: 12.5)),
           ),
         ],
       ),
@@ -454,18 +393,12 @@ class _LoginScreenState extends State<LoginScreen> {
             ? const SizedBox(
                 width: 22,
                 height: 22,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2.4,
-                  color: Colors.black,
-                ),
+                child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.black),
               )
             : const Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    'Masuk',
-                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
-                  ),
+                  Text('Masuk', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
                   SizedBox(width: 8),
                   Icon(Icons.arrow_forward_rounded, size: 20),
                 ],
@@ -480,10 +413,7 @@ class _LoginScreenState extends State<LoginScreen> {
         const Expanded(child: Divider(color: Color(0xFFE7E5E0))),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14),
-          child: Text(
-            'atau',
-            style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
-          ),
+          child: Text('atau', style: TextStyle(color: Colors.grey.shade600, fontSize: 13)),
         ),
         const Expanded(child: Divider(color: Color(0xFFE7E5E0))),
       ],
@@ -499,17 +429,10 @@ class _LoginScreenState extends State<LoginScreen> {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text(
-              'Belum punya akun? ',
-              style: TextStyle(color: Colors.grey.shade700, fontSize: 13.5),
-            ),
+            Text('Belum punya akun? ', style: TextStyle(color: Colors.grey.shade700, fontSize: 13.5)),
             const Text(
               'Daftar sekarang',
-              style: TextStyle(
-                fontWeight: FontWeight.w800,
-                color: _linkPurple,
-                fontSize: 13.5,
-              ),
+              style: TextStyle(fontWeight: FontWeight.w800, color: _linkPurple, fontSize: 13.5),
             ),
           ],
         ),
@@ -526,10 +449,7 @@ class _LoginScreenState extends State<LoginScreen> {
         label: const Text('Cek Status Pendaftaran PT'),
         style: TextButton.styleFrom(
           foregroundColor: Colors.grey.shade700,
-          textStyle: const TextStyle(
-            fontSize: 12.5,
-            fontWeight: FontWeight.w600,
-          ),
+          textStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
         ),
       ),
     );
@@ -541,13 +461,13 @@ class _Blobs extends StatelessWidget {
   const _Blobs();
 
   Widget _blob(double size, double alpha) => Container(
-    width: size,
-    height: size,
-    decoration: BoxDecoration(
-      shape: BoxShape.circle,
-      color: AppColors.lime.withValues(alpha: alpha),
-    ),
-  );
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: AppColors.lime.withValues(alpha: alpha),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -580,10 +500,7 @@ class _DumbbellPainter extends CustomPainter {
     final h = size.height;
 
     void rr(double x, double y, double rw, double rh, double r) {
-      final rect = RRect.fromRectAndRadius(
-        Rect.fromLTWH(x, y, rw, rh),
-        Radius.circular(r),
-      );
+      final rect = RRect.fromRectAndRadius(Rect.fromLTWH(x, y, rw, rh), Radius.circular(r));
       canvas.drawRRect(rect, fill);
       canvas.drawRRect(rect, stroke);
     }
@@ -610,21 +527,9 @@ class _SparkPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2.6
       ..strokeCap = StrokeCap.round;
-    canvas.drawLine(
-      Offset(size.width * 0.05, size.height * 0.55),
-      Offset(size.width * 0.2, size.height * 0.1),
-      p,
-    );
-    canvas.drawLine(
-      Offset(size.width * 0.42, size.height * 0.6),
-      Offset(size.width * 0.5, size.height * 0.05),
-      p,
-    );
-    canvas.drawLine(
-      Offset(size.width * 0.78, size.height * 0.5),
-      Offset(size.width * 0.62, size.height * 0.08),
-      p,
-    );
+    canvas.drawLine(Offset(size.width * 0.05, size.height * 0.55), Offset(size.width * 0.2, size.height * 0.1), p);
+    canvas.drawLine(Offset(size.width * 0.42, size.height * 0.6), Offset(size.width * 0.5, size.height * 0.05), p);
+    canvas.drawLine(Offset(size.width * 0.78, size.height * 0.5), Offset(size.width * 0.62, size.height * 0.08), p);
   }
 
   @override

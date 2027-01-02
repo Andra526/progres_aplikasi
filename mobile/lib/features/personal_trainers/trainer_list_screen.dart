@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import '../../core/theme/app_colors.dart';
 
 import '../../shared/widgets/async_builder.dart';
 import '../../shared/widgets/empty_state.dart';
+import '../../shared/widgets/mascot.dart';
 import '../../shared/widgets/network_thumb.dart';
 import 'trainer_repository.dart';
 import 'trainer.dart';
@@ -32,22 +34,43 @@ class TrainerListScreen extends StatelessWidget {
         children: [
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-            color: Colors.grey.shade100,
+            margin: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+            decoration: BoxDecoration(
+              color: AppColors.limeSoft,
+              borderRadius: BorderRadius.circular(18),
+            ),
             child: Row(
               children: [
-                const Icon(Icons.location_on, color: Colors.redAccent, size: 16),
-                const SizedBox(width: 8),
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: AppColors.lime,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(Icons.location_on_rounded, color: Colors.black, size: 20),
+                ),
+                const SizedBox(width: 12),
                 Expanded(
-                  child: Text(
-                    'Menampilkan PT untuk: $gymName',
-                    style: TextStyle(
-                      color: Colors.grey.shade700,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Personal trainer di',
+                        style: TextStyle(color: Colors.grey.shade700, fontSize: 11.5),
+                      ),
+                      Text(
+                        gymName,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+                      ),
+                    ],
                   ),
                 ),
+                const SizedBox(width: 6),
+                const Mascot(pose: MascotPose.flex, height: 56, bob: true),
               ],
             ),
           ),

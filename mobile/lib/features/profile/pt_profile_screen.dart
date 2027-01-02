@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../shared/widgets/action_button.dart';
 import '../../shared/widgets/async_builder.dart';
+import '../../shared/widgets/mascot.dart';
 import '../../shared/widgets/fx.dart';
 import '../../shared/widgets/page_header.dart';
 import '../authentication/logout.dart';
@@ -55,6 +57,7 @@ class PtProfileScreen extends StatelessWidget {
           PageHeader(
             title: 'Profil',
             subtitle: 'Kelola akun dan keahlian Anda',
+            mascot: MascotPose.flex,
             trailing: squareIconButton(
               icon: Icons.settings_outlined,
               tooltip: 'Pengaturan',
@@ -156,27 +159,27 @@ class PtProfileScreen extends StatelessWidget {
               ),
             ),
           ),
+          const SizedBox(height: 18),
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 22),
+            child: MascotTip(
+              pose: MascotPose.latihan,
+              title: 'Profil yang lengkap',
+              message: 'Perbarui spesialisasi dan fotomu agar member lebih mudah memilihmu.',
+            ),
+          ),
           const SizedBox(height: 22),
           FadeSlideIn(
             index: 4,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 22),
-              child: SizedBox(
+              child: ActionButton(
+                onTap: () => performLogout(context),
+                label: 'Logout',
+                icon: Icons.logout_rounded,
+                tone: ActionTone.danger,
                 height: 52,
-                child: OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.red,
-                    backgroundColor: Colors.white,
-                    side: const BorderSide(color: Colors.redAccent),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                  ),
-                  onPressed: () => performLogout(context),
-                  icon: const Icon(Icons.logout, size: 18),
-                  label: const Text('Logout',
-                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
-                ),
+                fontSize: 15,
               ),
             ),
           ),

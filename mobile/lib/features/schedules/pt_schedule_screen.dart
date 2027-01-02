@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../shared/widgets/action_button.dart';
 import '../../shared/widgets/async_builder.dart';
+import '../../shared/widgets/mascot.dart';
 import '../bookings/booking.dart';
 import '../bookings/booking_repository.dart';
 import '../bookings/goal_type.dart';
@@ -136,6 +138,11 @@ class _ScheduleBodyState extends State<_ScheduleBody> {
             ],
           ),
         ),
+        if (MediaQuery.sizeOf(context).width >= 360)
+          const Padding(
+            padding: EdgeInsets.only(right: 8),
+            child: Mascot(pose: MascotPose.flex, height: 58, bob: true),
+          ),
         _squareButton(
           icon: Icons.mark_email_unread_outlined,
           badge: pending,
@@ -306,18 +313,27 @@ class _ScheduleBodyState extends State<_ScheduleBody> {
 
   Widget _emptyDay() {
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 36),
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(20, 24, 20, 26),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: Colors.grey.shade200),
       ),
-      child: Column(
+      child: const Column(
         children: [
-          Icon(Icons.event_busy_outlined, size: 40, color: Colors.grey.shade400),
-          const SizedBox(height: 10),
-          const Text('Tidak ada sesi di hari ini',
-              style: TextStyle(color: Colors.grey)),
+          Mascot(pose: MascotPose.minum, height: 112, bob: true),
+          SizedBox(height: 12),
+          Text(
+            'Tidak ada sesi di hari ini',
+            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5),
+          ),
+          SizedBox(height: 4),
+          Text(
+            'Waktu yang pas untuk istirahat dan minum air putih!',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Colors.grey, fontSize: 12.5, height: 1.4),
+          ),
         ],
       ),
     );
@@ -370,26 +386,29 @@ class _ScheduleBodyState extends State<_ScheduleBody> {
             const SizedBox(width: 8),
             finished
                 ? Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                     decoration: BoxDecoration(
                       color: const Color(0xFFDCFCE7),
                       borderRadius: BorderRadius.circular(14),
                     ),
-                    child: const Text('Selesai',
-                        style: TextStyle(
-                            color: Color(0xFF15803D), fontWeight: FontWeight.w600)),
-                  )
-                : FilledButton(
-                    onPressed: () => _start(b),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: Colors.black,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14)),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.check_circle_rounded, size: 16, color: Color(0xFF15803D)),
+                        SizedBox(width: 5),
+                        Text('Selesai',
+                            style: TextStyle(color: Color(0xFF15803D), fontWeight: FontWeight.w800)),
+                      ],
                     ),
-                    child: const Text('Mulai',
-                        style: TextStyle(fontWeight: FontWeight.w600)),
+                  )
+                : ActionButton(
+                    onTap: () => _start(b),
+                    label: 'Mulai',
+                    icon: Icons.play_arrow_rounded,
+                    tone: ActionTone.dark,
+                    expand: false,
+                    height: 44,
+                    horizontalPadding: 16,
                   ),
           ],
         ),

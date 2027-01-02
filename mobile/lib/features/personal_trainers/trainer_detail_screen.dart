@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../shared/widgets/action_button.dart';
 
 import '../../shared/widgets/network_thumb.dart';
+import '../../shared/widgets/mascot.dart';
 import '../bookings/create_booking_screen.dart';
 import 'trainer.dart';
 import 'trainer_repository.dart';
@@ -129,49 +131,36 @@ class TrainerDetailScreen extends StatelessWidget {
                 style: TextStyle(color: Colors.grey.shade700, fontSize: 14, height: 1.4),
               ),
             ),
-            const SizedBox(height: 40),
-            SizedBox(
-              width: double.infinity,
-              height: 50,
-              child: ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF111111),
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  elevation: 0,
-                ),
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => CreateBookingScreen(trainer: trainer),
-                    ),
-                  );
-                },
-                icon: const Icon(Icons.event_available, size: 18),
-                label: const Text(
-                  'Booking Sesi Latihan',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                ),
-              ),
+            const SizedBox(height: 28),
+            const MascotTip(
+              pose: MascotPose.flex,
+              title: 'Siap mulai?',
+              message: 'Booking sesi pertama dan rasakan latihan terarah bersama personal trainer.',
+            ),
+            const SizedBox(height: 22),
+            ActionButton(
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => CreateBookingScreen(trainer: trainer),
+                  ),
+                );
+              },
+              label: 'Booking Sesi Latihan',
+              icon: Icons.event_available_rounded,
+              tone: ActionTone.dark,
+              height: 54,
+              fontSize: 15,
             ),
             const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              height: 50,
-              child: OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: Colors.black,
-                  side: const BorderSide(color: Colors.black),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-                onPressed: () => _openWhatsApp(context),
-                icon: const Icon(Icons.chat_rounded, size: 18),
-                label: const Text(
-                  'Chat via WhatsApp',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                ),
-              ),
+            ActionButton(
+              onTap: () => _openWhatsApp(context),
+              label: 'Chat via WhatsApp',
+              icon: Icons.chat_rounded,
+              tone: ActionTone.outline,
+              height: 54,
+              fontSize: 15,
             ),
           ],
         ),

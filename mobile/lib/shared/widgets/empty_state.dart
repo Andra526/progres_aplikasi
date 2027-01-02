@@ -10,12 +10,16 @@ class EmptyState extends StatelessWidget {
   final String? subtitle;
   final MascotPose pose;
 
+  /// Tinggi maskot; kosong = menyesuaikan ruang yang tersedia.
+  final double? mascotHeight;
+
   const EmptyState({
     super.key,
     required this.title,
     this.icon = Icons.inbox_outlined,
     this.subtitle,
     this.pose = MascotPose.latihan,
+    this.mascotHeight,
   });
 
   @override
@@ -24,18 +28,18 @@ class EmptyState extends StatelessWidget {
       builder: (context, c) {
         final bounded = c.hasBoundedHeight;
         final tight = bounded && c.maxHeight < 230;
-        final mascotHeight = tight ? 0.0 : (bounded && c.maxHeight < 420 ? 96.0 : 150.0);
+        final h = tight ? 0.0 : (mascotHeight ?? (bounded && c.maxHeight < 420 ? 96.0 : 150.0));
         return Center(
           child: Padding(
             padding: EdgeInsets.all(tight ? 16 : 28),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (mascotHeight > 0)
-                  Mascot(pose: pose, height: mascotHeight, bob: true)
+                if (h > 0)
+                  Mascot(pose: pose, height: h, bob: true)
                 else
                   Icon(icon, size: 40, color: Colors.grey.shade400),
-                SizedBox(height: mascotHeight > 0 ? 14 : 10),
+                SizedBox(height: h > 0 ? 14 : 10),
                 Text(
                   title,
                   textAlign: TextAlign.center,

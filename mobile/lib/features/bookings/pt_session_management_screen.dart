@@ -4,7 +4,9 @@ import '../../core/constants/app_constants.dart';
 import '../../core/errors/error_message.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/formatters.dart';
+import '../../shared/widgets/action_button.dart';
 import '../../shared/widgets/fx.dart';
+import '../../shared/widgets/mascot.dart';
 import '../../shared/widgets/page_header.dart';
 import '../../shared/widgets/async_builder.dart';
 import '../../shared/widgets/empty_state.dart';
@@ -64,6 +66,7 @@ class PtSessionManagementScreen extends StatelessWidget {
               const PageHeader(
                 title: 'Sesi & Request',
                 subtitle: 'Kelola permintaan dan sesi latihan',
+                mascot: MascotPose.latihan,
               ),
               Expanded(
                 child: AsyncBuilder<List<Booking>>(
@@ -87,6 +90,8 @@ class PtSessionManagementScreen extends StatelessWidget {
                                 const EmptyState(
                                   icon: Icons.mark_email_read_outlined,
                                   title: 'Tidak ada request baru',
+                                  subtitle: 'Santai dulu! Request dari klien akan muncul di sini.',
+                                  pose: MascotPose.minum,
                                 ),
                                 (b) => _requestCard(context, b, reload),
                                 reload,
@@ -96,6 +101,7 @@ class PtSessionManagementScreen extends StatelessWidget {
                                 const EmptyState(
                                   icon: Icons.event_available_outlined,
                                   title: 'Belum ada sesi aktif',
+                                  subtitle: 'Terima request dari klien untuk memulai sesi latihan.',
                                 ),
                                 (b) => _activeCard(context, b, reload),
                                 reload,
@@ -244,36 +250,20 @@ class PtSessionManagementScreen extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: SizedBox(
-                  height: 46,
-                  child: OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.red,
-                      side: const BorderSide(color: Colors.redAccent),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                    onPressed: () => _respond(context, b, false, reload),
-                    child: const Text('Tolak', style: TextStyle(fontWeight: FontWeight.bold)),
-                  ),
+                child: ActionButton(
+                  onTap: () => _respond(context, b, false, reload),
+                  label: 'Tolak',
+                  icon: Icons.close_rounded,
+                  tone: ActionTone.danger,
                 ),
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: SizedBox(
-                  height: 46,
-                  child: FilledButton(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.lime,
-                      foregroundColor: Colors.black,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                    onPressed: () => _respond(context, b, true, reload),
-                    child: const Text('Terima', style: TextStyle(fontWeight: FontWeight.bold)),
-                  ),
+                child: ActionButton(
+                  onTap: () => _respond(context, b, true, reload),
+                  label: 'Terima',
+                  icon: Icons.check_rounded,
+                  tone: ActionTone.lime,
                 ),
               ),
             ],
@@ -310,21 +300,13 @@ class PtSessionManagementScreen extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 14),
-          SizedBox(
-            width: double.infinity,
-            height: 48,
-            child: FilledButton.icon(
-              style: FilledButton.styleFrom(
-                backgroundColor: Colors.black,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              ),
-              // Wajib mengisi Laporan Sesi sebelum ditandai Selesai (FR-PT13)
-              onPressed: () => _openReport(context, b, reload),
-              icon: const Icon(Icons.task_alt, size: 18, color: AppColors.lime),
-              label: const Text('Isi Laporan & Tandai Selesai',
-                  style: TextStyle(fontWeight: FontWeight.bold)),
-            ),
+          // Wajib mengisi Laporan Sesi sebelum ditandai Selesai (FR-PT13)
+          ActionButton(
+            onTap: () => _openReport(context, b, reload),
+            label: 'Isi Laporan & Tandai Selesai',
+            icon: Icons.task_alt_rounded,
+            tone: ActionTone.dark,
+            height: 50,
           ),
         ],
       ),

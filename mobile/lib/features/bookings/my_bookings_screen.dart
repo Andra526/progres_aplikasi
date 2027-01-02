@@ -4,6 +4,7 @@ import '../../core/constants/app_constants.dart';
 import '../../core/errors/error_message.dart';
 import '../../core/utils/formatters.dart';
 import '../../shared/widgets/async_builder.dart';
+import '../../shared/widgets/action_button.dart';
 import '../../shared/widgets/empty_state.dart';
 import 'booking_repository.dart';
 import 'booking.dart';
@@ -129,13 +130,13 @@ class MyBookingsScreen extends StatelessWidget {
                       ],
                       if (cancellable) ...[
                         const SizedBox(height: 12),
-                        SizedBox(
-                          width: double.infinity,
-                          child: OutlinedButton(
-                            style: OutlinedButton.styleFrom(foregroundColor: Colors.red),
-                            onPressed: () => _cancel(context, b, reload),
-                            child: const Text('Batalkan'),
-                          ),
+                        ActionButton(
+                          onTap: () => _cancel(context, b, reload),
+                          label: 'Batalkan Sesi',
+                          icon: Icons.event_busy_rounded,
+                          tone: ActionTone.danger,
+                          height: 44,
+                          fontSize: 13,
                         ),
                       ],
                     ],

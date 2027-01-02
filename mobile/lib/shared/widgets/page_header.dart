@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
+import 'mascot.dart';
 
 /// Judul halaman besar (tanpa AppBar) + subjudul. Tombol kembali muncul
 /// otomatis bila halaman dibuka lewat Navigator.push.
@@ -8,7 +9,10 @@ class PageHeader extends StatelessWidget {
   final String title;
   final String? subtitle;
   final Widget? trailing;
-  const PageHeader({super.key, required this.title, this.subtitle, this.trailing});
+
+  /// Bila diisi, maskot ikut tampil di sisi kanan judul.
+  final MascotPose? mascot;
+  const PageHeader({super.key, required this.title, this.subtitle, this.trailing, this.mascot});
 
   @override
   Widget build(BuildContext context) {
@@ -43,6 +47,11 @@ class PageHeader extends StatelessWidget {
               ],
             ),
           ),
+          if (mascot != null)
+            Padding(
+              padding: const EdgeInsets.only(left: 8, right: 4),
+              child: Mascot(pose: mascot!, height: 68, bob: true),
+            ),
           if (trailing != null) trailing!,
         ],
       ),

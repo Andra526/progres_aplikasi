@@ -4,6 +4,7 @@ import '../../core/theme/app_colors.dart';
 import '../../shared/widgets/async_builder.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/fx.dart';
+import '../../shared/widgets/mascot.dart';
 import '../../shared/widgets/network_thumb.dart';
 import '../../shared/widgets/page_header.dart';
 import '../bookings/goal_chip.dart';
@@ -106,26 +107,23 @@ class PtClientCard extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 10),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
-              decoration: BoxDecoration(
-                color: AppColors.lime,
-                borderRadius: BorderRadius.circular(14),
-                boxShadow: [
-                  BoxShadow(
-                    color: AppColors.lime.withValues(alpha: 0.4),
-                    blurRadius: 10,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
-              ),
-              child: const Text(
-                'Kelola',
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.black,
+            Tooltip(
+              message: 'Kelola klien',
+              child: Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: AppColors.lime,
+                  borderRadius: BorderRadius.circular(14),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.lime.withValues(alpha: 0.4),
+                      blurRadius: 10,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
                 ),
+                child: const Icon(Icons.arrow_forward_rounded, size: 22, color: Colors.black),
               ),
             ),
           ],
@@ -157,6 +155,7 @@ class _PtClientsTabState extends State<PtClientsTab> {
             const PageHeader(
               title: 'Klien Saya',
               subtitle: 'Pantau perkembangan klien Anda',
+              mascot: MascotPose.flex,
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(22, 16, 22, 12),
